@@ -1,0 +1,53 @@
+{
+  "phases": {
+    "execute": 16,
+    "finish": 8,
+    "memory": 8,
+    "model": 32,
+    "prepare": 16,
+    "tool": 82,
+    "verify": 16
+  },
+  "checks": [
+    {
+      "attempt": 1,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 2,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 3,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 4,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 5,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 6,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 7,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    },
+    {
+      "attempt": 8,
+      "verdict": "accepted",
+      "output": "oracle passed\n"
+    }
+  ]
+}

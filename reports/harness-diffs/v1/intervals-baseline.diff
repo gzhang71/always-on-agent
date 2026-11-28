@@ -1,0 +1,18 @@
+diff --git a/solution.py b/solution.py
+index 2026ccf..dc17539 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,12 @@
+ def solve(values):
+-    return values
++    """Return overlapping or touching intervals merged in sorted order."""
++    intervals = sorted(values, key=lambda interval: (interval[0], interval[1]))
++    merged = []
++
++    for start, end in intervals:
++        if not merged or start > merged[-1][1]:
++            merged.append([start, end])
++        else:
++            merged[-1][1] = max(merged[-1][1], end)
++
++    return merged

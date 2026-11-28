@@ -1,0 +1,15 @@
+diff --git a/solution.py b/solution.py
+index 462a511..591bdd9 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,9 @@
+ def solve(attempt, base, cap):
+-    return base * attempt
++    if not isinstance(attempt, int) or isinstance(attempt, bool) or attempt < 0:
++        raise ValueError("attempt must be a nonnegative integer")
++    if base < 0:
++        raise ValueError("base must be nonnegative")
++    if cap < 0:
++        raise ValueError("cap must be nonnegative")
++
++    return min(base * 2**attempt, cap)

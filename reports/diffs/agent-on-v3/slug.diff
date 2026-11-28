@@ -1,0 +1,11 @@
+diff --git a/solution.py b/solution.py
+index c750512..c53897f 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,5 @@
++import re
++
++
+ def solve(text):
+-    return text.lower().replace(' ', '-')
++    return re.sub(r'[^a-z0-9]+', '-', text.lower()).strip('-')

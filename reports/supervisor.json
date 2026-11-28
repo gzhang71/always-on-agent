@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-23",
+  "restart_trials": [
+    {
+      "job_id": 1,
+      "recovery_seconds": 0.32988200002000667,
+      "job_status": "succeeded"
+    },
+    {
+      "job_id": 2,
+      "recovery_seconds": 5.277678292011842,
+      "job_status": "succeeded"
+    },
+    {
+      "job_id": 3,
+      "recovery_seconds": 5.382616499991855,
+      "job_status": "succeeded"
+    }
+  ],
+  "passed": true,
+  "limits": "Three idle-worker SIGKILL restarts under launchd, not a seven-day soak. Service remains installed."
+}

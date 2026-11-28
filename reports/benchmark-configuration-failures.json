@@ -1,0 +1,20 @@
+[
+  {
+    "run": "agent-off-v1",
+    "recorded_completed_tasks": 12,
+    "accepted": 0,
+    "reason": "Configured model rejected by account"
+  },
+  {
+    "run": "agent-on-v1",
+    "recorded_completed_tasks": 12,
+    "accepted": 0,
+    "reason": "Configured model rejected by account"
+  },
+  {
+    "run": "agent-off-v2",
+    "recorded_completed_tasks": 2,
+    "accepted": 0,
+    "reason": "Configured read-only sandbox prevented edits; stopped early and reran with explicit workspace-write for isolated fixtures"
+  }
+]

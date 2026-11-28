@@ -1,0 +1,74 @@
+{
+  "started": 1795452465.57934,
+  "updated": 1795452467.599722,
+  "elapsed_seconds": 2.020314249995863,
+  "target_seconds": 2.0,
+  "complete": true,
+  "check_count": 36,
+  "outages": [
+    {
+      "endpoint": 0,
+      "started": 1795452465.882184
+    },
+    {
+      "endpoint": 1,
+      "started": 1795452466.489183
+    },
+    {
+      "endpoint": 0,
+      "started": 1795452467.099627
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "job_id": 1,
+      "attempt_id": 5,
+      "created": 1795452465.88319,
+      "kind": "failure",
+      "detail": "HTTP Error 503: Service Unavailable"
+    },
+    {
+      "id": 2,
+      "job_id": 1,
+      "attempt_id": 9,
+      "created": 1795452466.1070762,
+      "kind": "recovery",
+      "detail": "Job succeeded after failure"
+    },
+    {
+      "id": 3,
+      "job_id": 2,
+      "attempt_id": 18,
+      "created": 1795452466.557764,
+      "kind": "failure",
+      "detail": "HTTP Error 503: Service Unavailable"
+    },
+    {
+      "id": 4,
+      "job_id": 2,
+      "attempt_id": 22,
+      "created": 1795452466.7760372,
+      "kind": "recovery",
+      "detail": "Job succeeded after failure"
+    },
+    {
+      "id": 5,
+      "job_id": 1,
+      "attempt_id": 27,
+      "created": 1795452467.1057658,
+      "kind": "failure",
+      "detail": "HTTP Error 503: Service Unavailable"
+    },
+    {
+      "id": 6,
+      "job_id": 1,
+      "attempt_id": 31,
+      "created": 1795452467.354851,
+      "kind": "recovery",
+      "detail": "Job succeeded after failure"
+    }
+  ],
+  "passed": true,
+  "limits": "Controlled localhost endpoints. Does not measure external network availability or laptop sleep uptime."
+}

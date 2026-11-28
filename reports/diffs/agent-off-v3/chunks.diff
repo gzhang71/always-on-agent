@@ -1,0 +1,11 @@
+diff --git a/solution.py b/solution.py
+index 39789b3..150a237 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,5 @@
+ def solve(values, n):
+-    return [values]
++    if n <= 0:
++        raise ValueError("chunk size must be positive")
++
++    return [values[index:index + n] for index in range(0, len(values), n)]

@@ -1,0 +1,11 @@
+diff --git a/solution.py b/solution.py
+index 2ba99cd..192b192 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,5 @@
+ def solve(value, low, high):
+-    return value
++    if low > high:
++        raise ValueError("low must not be greater than high")
++
++    return min(max(value, low), high)

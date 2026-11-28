@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-23",
+  "service": {
+    "label": "local.always-on-agent",
+    "database": ".agent/jobs.sqlite3",
+    "status": "installed and running",
+    "target": "7-day observed heartbeat coverage; pending"
+  },
+  "monitor_soak": {
+    "label": "local.always-on-agent.monitor-soak",
+    "report": ".agent/soak/monitor-24h-v1/report.json",
+    "target_seconds": 86400,
+    "status": "running; completion not yet verified"
+  },
+  "stop_monitor_soak_command": "launchctl remove local.always-on-agent.monitor-soak",
+  "limits": "This is a dated launch record. Inspect live status/report files before relying on current state. Sleep can invalidate uptime targets."
+}

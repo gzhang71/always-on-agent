@@ -1,0 +1,11 @@
+diff --git a/solution.py b/solution.py
+index 39789b3..19a2078 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,5 @@
+ def solve(values, n):
+-    return [values]
++    if n <= 0:
++        raise ValueError("window width must be positive")
++
++    return [values[start : start + n] for start in range(len(values) - n + 1)]

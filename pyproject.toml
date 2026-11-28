@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "always-on-agent"
+version = "0.1.0"
+description = "A durable local worker for coding tasks, commands, and health checks"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+always-on-agent = "always_on_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["always_on_agent*"]

@@ -1,0 +1,15 @@
+diff --git a/solution.py b/solution.py
+index a5e7e20..06c2d63 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,9 @@
+ def solve(data, path, fallback=None):
+-    return fallback
++    current = data
++
++    for key in path.split("."):
++        if not isinstance(current, dict) or key not in current:
++            return fallback
++        current = current[key]
++
++    return current

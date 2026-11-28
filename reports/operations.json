@@ -1,0 +1,43 @@
+{
+  "crash_restarts": [
+    {
+      "job_id": 1,
+      "restart_seconds": 0.21016449999297038,
+      "child_stopped": true
+    },
+    {
+      "job_id": 2,
+      "restart_seconds": 0.20922904199687764,
+      "child_stopped": true
+    },
+    {
+      "job_id": 3,
+      "restart_seconds": 0.2130419580207672,
+      "child_stopped": true
+    }
+  ],
+  "http_transitions": [
+    {
+      "endpoint": 0,
+      "detection_seconds": 0.10143841698300093,
+      "recovered": true
+    },
+    {
+      "endpoint": 1,
+      "detection_seconds": 0.10786783299408853,
+      "recovered": true
+    },
+    {
+      "endpoint": 0,
+      "detection_seconds": 0.10534462501527742,
+      "recovered": true
+    }
+  ],
+  "shutdown": {
+    "child_stopped": true,
+    "queued_job_status": "pending",
+    "job_id": 6
+  },
+  "limits": "Bounded local probes only; not a 24-hour monitor or 7-day uptime measurement.",
+  "passed": true
+}

@@ -1,1 +1,140 @@
-# always-on-agent
+# Always-on agent
+
+A durable local worker for commands, AI coding tasks, and HTTP monitoring. Python 3.11+ on macOS/Linux, with no third-party runtime dependencies. [EXPERIMENTS.md](EXPERIMENTS.md) tracks the proposed OKR, milestones, and measured results; [PROJECT.md](PROJECT.md) supplies project context.
+
+Memory decisions are documented in [MEMORY.md](MEMORY.md). The task lifecycle, budgets, traces, and offline improvement pilot are in [HARNESS.md](HARNESS.md).
+
+## Start and enqueue work
+
+Run from this repository:
+
+```sh
+python3 -m always_on_agent exec -- python3 -c 'print("hello")'
+python3 -m always_on_agent run
+```
+
+In another terminal:
+
+```sh
+python3 -m always_on_agent exec --interval 300 -- /usr/bin/uptime
+python3 -m always_on_agent watch --interval 60 https://example.com
+python3 -m always_on_agent task --cwd /absolute/path/to/repo --timeout 1800 \
+  --sandbox workspace-write --acceptance 'Existing tests pass with a reviewable fix' \
+  --check '["python3","-m","unittest","discover","-s","tests"]' \
+  'Fix the failing tests without weakening the acceptance suite'
+python3 -m always_on_agent list
+```
+
+An authenticated Codex CLI is required for coding tasks. Jobs invoke `codex exec --json`; permissions and model come from CLI configuration unless `--sandbox` or `--model` is explicitly supplied. Supported sandbox overrides are `read-only` and `workspace-write`. No permission-bypass flags are used. `--model` can address an unavailable configured model without changing global configuration.
+
+Each enqueue prints a job ID. Pass global `--db /absolute/path/to/jobs.sqlite3` **before** the subcommand on every invocation to select another database. The default is `.agent/jobs.sqlite3` relative to the current directory. Optional installation: `python3 -m pip install -e .` exposes `always-on-agent`.
+
+## Evaluate effectiveness
+
+```sh
+python3 -m always_on_agent history --job 1
+python3 -m always_on_agent checks
+# Review the attempt ID from history, which can differ from the job ID.
+python3 -m always_on_agent evaluate 1 --verdict accepted --reviewer human \
+  --evidence 'Commit or test report location and reviewed result' --intervention-minutes 5
+python3 -m always_on_agent evaluations --attempt 1
+python3 -m always_on_agent metrics
+```
+
+Every attempt snapshots its task specification and acceptance criteria. Outcomes, checks, and reviews are append-only during normal operation. `--acceptance` describes success; `--check` declares a command that verifies it. Check commands run without a shell, with a separate `--check-timeout` (default 60 seconds). A zero check exit appends an accepted evaluation; failure appends a rejected one. Shutdown during a check produces an inconclusive evaluation when it can be recorded. An interrupted worker may leave a check unreviewed; inspect coverage and review it explicitly.
+
+Check commands must test observable results. Run a trusted acceptance suite outside the writable task workspace when stronger independence is needed. The worker and checker have the same OS privileges; this is not an adversarial security boundary. A rejected acceptance check can schedule a coding repair when `--repairs N` is explicitly enabled. Repairs preserve the original checker; execution retries and repair budgets are separate. Human reviews can supersede a check's verdict without erasing it.
+
+Metrics count **attempts**, including retries and recurring cycles. Acceptance rate excludes inconclusive and unreviewed attempts; review coverage exposes those gaps. Cost and execution/intervention time per accepted attempt include the recorded effort of unsuccessful attempts. Zero-denominator metrics are `null`. Cycle wall-time metrics include retries, backoff and verification; automatically accepted cycle counts are distinct from later human reviews. Legacy cycles without completion timing are not reconstructed. Intervention minutes on a revised evaluation are the revised total for that attempt, not an increment. Unreported intervention is unknown, even though the numeric default is zero.
+
+Codex JSON usage receipts capture input, cached-input, and output tokens when emitted. No token pricing is guessed. Record measured billing separately:
+
+```sh
+python3 -m always_on_agent usage
+python3 -m always_on_agent record-cost 1 --usd 0.12 --source 'Invoice line or billing receipt ID'
+```
+
+Cost receipts are additive, so do not submit the same receipt twice. `cost_coverage` reports how many completed attempts have a receipt. Cost per accepted attempt remains unknown until every completed attempt has a recorded cost.
+
+## Memory
+
+Execution history is the evidence layer. Reusable lessons are a separate, explicitly reviewed store:
+
+```sh
+python3 -m always_on_agent memory add 'HTTP retries need a capped backoff' \
+  --scope /absolute/path/to/repo --source-attempt 1 --evidence 'Accepted attempt and relevant test report' \
+  --reuse 'Recurring HTTP client tasks need this decision' --depends relative/client.py --days 30
+python3 -m always_on_agent memory approve 1 --actor human
+python3 -m always_on_agent memory search 'HTTP retries' --scope /absolute/path/to/repo
+python3 -m always_on_agent memory list
+python3 -m always_on_agent memory invalidate 1 --actor human
+python3 -m always_on_agent memory forget 1 --actor human
+python3 -m always_on_agent memory-events
+python3 -m always_on_agent contexts
+```
+
+New lessons start as candidates. Approval requires an actor and evidence; if linked to an attempt, its latest evaluation must be accepted. Lessons without an attempt source require explicit human verification of their cited evidence. A later rejected source review excludes the lesson. Invalidated or forgotten lessons cannot be reapproved; create a new candidate with fresh evidence.
+
+Coding jobs retrieve at most five relevant approved lessons, with a 6,000-character serialized lesson budget. Scope must exactly match the working directory. Expired lessons and lessons with changed dependencies are excluded. Prefer explicit relative `--depends` files so unrelated edits do not invalidate a lesson. Without dependencies, the legacy revision includes HEAD, tracked changes, and untracked file fingerprints; non-Git directories then rely on scope and expiration. `memory revalidate` refreshes evidence and returns a lesson to candidate status for reapproval. Retrieval is keyword-based; no embedding service is needed.
+
+The optional `PROJECT.md` contributes up to 6,000 characters of project goals and constraints. Codex reads repository `AGENTS.md` itself. Each injected context is recorded with its lesson IDs and a digest. Reference material grants no new authority. Use `task --no-memory` for a control run; it disables reusable lessons while retaining project context. Repair/retry attempts can retrieve again using capped failure feedback, with the read trigger and selected lesson IDs recorded in `trace`.
+
+Forgetting clears the lesson's text/evidence and stops retrieval; earlier attempt contexts and archives still contain their historical copies. This is not complete erasure from backups. Retain and protect historical records according to your needs.
+
+## Reliability and monitoring
+
+SQLite preserves jobs across restarts. A process lock permits one worker per database. A cycle deadline and optional reported-token threshold bound work across retries and repairs; token enforcement happens at CLI execution boundaries, not mid-generation. Work is serial; use a separate database and worker for monitoring when long coding tasks would delay checks. There is no network submission API.
+
+Failed executions retry twice by default with capped exponential backoff; configure `--retries` and `--timeout`. Recurring jobs schedule their next cycle after execution, checks, or exhausted retries. HTTP checks record status, not response bodies. Initial healthy checks are quiet; failure and recovery transitions create deduplicated local events:
+
+```sh
+python3 -m always_on_agent events
+python3 -m always_on_agent run --notify  # Optional macOS desktop notifications
+python3 -m always_on_agent status
+python3 -m always_on_agent worker-runs
+python3 -m always_on_agent heartbeats
+```
+
+Events are durable local records. Desktop notifications are best effort and require macOS notification permission; no external messages or webhooks are sent. A worker writes heartbeat samples every 30 seconds while idle or executing commands. Long HTTP requests/checks can delay samples. `status` reports observed span, gaps, and freshness; a seven-day target is false until enough continuous evidence exists. Sleep and downtime count as gaps.
+
+SIGINT/SIGTERM stops the worker and its active command group. A containment runner also notices a closed worker pipe after a crash and terminates ordinary child process groups, escalating to SIGKILL. Processes that deliberately escape their group need OS-level containment. On restart, unfinished attempts receive interrupted outcomes and their jobs are requeued. Delivery is **at least once**: use idempotent jobs because a crash after a side effect can repeat it.
+
+Commands run without a shell, with worker privileges and no interactive stdin. Use `sh -c` explicitly for shell syntax. Output spooling is capped at the first 8 MB per command; only a final 16 KB excerpt of that retained portion is stored. Extremely verbose jobs can therefore lose final output and token events. Common credential patterns are redacted in stored output, lessons, reviews, and logs; this is best effort. Executable job payloads and their specification snapshots retain raw arguments/prompts. Supply secrets through the environment, keep them out of prompts/output, and restrict database access. CLI-created databases/backups and service files use private permissions.
+
+## Background service
+
+```sh
+python3 -m always_on_agent service install
+python3 -m always_on_agent service status
+python3 -m always_on_agent service uninstall
+```
+
+The installer creates a user launchd service, starts it immediately, and preserves the current Python/repository paths plus the Codex CLI path. It restarts on failure and starts at login. Logs rotate at 2 MB with three backups in the database directory. Installation refuses to overwrite an existing service. After updating code, reload it with `launchctl kickstart -k "gui/$(id -u)/local.always-on-agent"`.
+
+The service runs while this Mac is awake and your login session is active. Use an always-awake host for uninterrupted operation. On Linux, configure systemd with an absolute Python path, repository `WorkingDirectory`, `python -m always_on_agent run`, and `Restart=always`; the built-in service installer currently supports macOS only.
+
+## Backups and retention
+
+```sh
+python3 -m always_on_agent backup /absolute/path/to/new-backup.sqlite3
+# Stop the worker first. Archive is mandatory and must be a new path.
+python3 -m always_on_agent prune --days 30 --archive /absolute/path/to/new-retention-archive.sqlite3
+```
+
+Pruning holds the worker lock and database write reservation, creates a consistent full backup, then removes completed attempts older than the retention cutoff with their dependent records and old heartbeat samples. Attempts referenced by lessons, unfinished attempts, and attempts in active task cycles are retained so maintenance cannot reset an active budget. Queued jobs remain. Old recent-output fields are cleared. The maintenance transaction temporarily removes append-only triggers and restores them before committing. Metrics afterward cover retained history. Archives retain original content and need their own retention policy; deletion is explicit, never automatic. SQLite triggers are not a tamper-proof audit mechanism. Existing databases migrate additively; historical attempts are not fabricated.
+
+## Benchmarks and operational experiments
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m always_on_agent probe --output .agent/probes/new-run
+python3 -m always_on_agent benchmark --mode baseline --limit 12 --output .agent/benchmarks/control
+python3 -m always_on_agent benchmark --mode agent --memory off --model YOUR_MODEL --output .agent/benchmarks/off
+python3 -m always_on_agent benchmark --mode agent --memory on --model YOUR_MODEL --output .agent/benchmarks/on
+python3 -m always_on_agent compare-benchmarks .agent/benchmarks/off .agent/benchmarks/on
+python3 -m always_on_agent soak --seconds 86400 --interval 60 --output .agent/soak/new-24h-run
+```
+
+Output directories must be new. The 12-task suite includes independent assertion commands, isolated Git fixtures, saved diffs, attempt databases, usage, and incremental reports. Agent fixtures explicitly use `workspace-write`. `baseline` leaves broken fixtures unchanged as a negative control; it is not a skilled human baseline. Memory-on uses reviewed fixture-authored hints, not organically learned experience. Repeat with real tasks and counterbalanced run order before concluding memory improves outcomes. Report acceptance over all benchmark tasks, including execution failures, rather than only reviewed successes.
+
+`probe` runs three bounded worker crash/restart trials, outage/recovery transitions on two localhost endpoints, and shutdown with a SIGTERM-resistant child. `soak` monitors two localhost endpoints over the requested duration, injecting three outages and updating `report.json`. It is a controlled reliability experiment, not evidence about external service availability. `scripts/run_soak.py` can run it independently of a terminal. See [reports](reports) for retained result summaries and [EXPERIMENTS.md](EXPERIMENTS.md) for current long-run status.

@@ -1,0 +1,17 @@
+diff --git a/solution.py b/solution.py
+index fb69ffc..8c77593 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,11 @@
+ def solve(values):
+-    return sorted(values)[len(values)//2]
++    if not values:
++        raise ValueError("median is undefined for empty input")
++
++    ordered = sorted(values)
++    middle = len(ordered) // 2
++
++    if len(ordered) % 2:
++        return ordered[middle]
++
++    return (ordered[middle - 1] + ordered[middle]) / 2

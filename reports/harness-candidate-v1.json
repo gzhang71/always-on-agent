@@ -1,0 +1,12 @@
+{
+  "id": 2,
+  "created": 1795471400.412061,
+  "parent": 1,
+  "config": {
+    "instructions": "Inspect the specification and current implementation before editing. Implement the smallest correct fix. Validate boundary and invalid-input cases without modifying the acceptance suite.",
+    "memory_budget": 6000,
+    "memory_limit": 5
+  },
+  "digest": "ff174490f88d8d8be620c5da77c79238e9795fb3b4f14757f588ab970bb31070",
+  "rationale": "Hypothesis only: explicit boundary validation may improve reliability. Prior easy fixtures had a quality ceiling; this pilot validates the comparison process before real workload adoption."
+}

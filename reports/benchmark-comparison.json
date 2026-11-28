@@ -1,0 +1,311 @@
+{
+  "suite": "synthetic-python-v1",
+  "tasks": 12,
+  "acceptance_without_memory": 1.0,
+  "acceptance_with_memory": 1.0,
+  "acceptance_delta": 0.0,
+  "execution_seconds_without_memory": 327.0372588634491,
+  "execution_seconds_with_memory": 338.93369579315186,
+  "input_tokens_without_memory": 1561293,
+  "input_tokens_with_memory": 1563904,
+  "limits": "One run per condition with fixture-authored hints; not causal proof or production validation. Repeat with counterbalanced order and real task history.",
+  "date": "2026-11-23",
+  "runs": {
+    "baseline-v1": {
+      "tasks": 12,
+      "accepted": 0,
+      "metrics": {
+        "input_tokens": null,
+        "cached_input_tokens": null,
+        "output_tokens": null,
+        "recorded_cost_usd": null,
+        "attempts_with_recorded_cost": 0,
+        "cost_coverage": 0.0,
+        "attempts": 12,
+        "completed_attempts": 12,
+        "execution_successes": 12,
+        "interrupted_attempts": 0,
+        "reviewed_attempts": 12,
+        "decisively_reviewed_attempts": 12,
+        "accepted_attempts": 0,
+        "acceptance_rate": 0.0,
+        "review_coverage": 1.0,
+        "reported_intervention_minutes": 0.0,
+        "execution_seconds": 1.2730960845947266
+      },
+      "results": [
+        {
+          "name": "dedupe",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "chunks",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "median",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "merge",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "slug",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "flatten",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "counts",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "clamp",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "windows",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "intervals",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "lookup",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        },
+        {
+          "name": "retry",
+          "execution_status": "succeeded",
+          "verdict": "rejected",
+          "has_diff": false
+        }
+      ]
+    },
+    "agent-off-v3": {
+      "tasks": 12,
+      "accepted": 12,
+      "metrics": {
+        "input_tokens": 1561293,
+        "cached_input_tokens": 1480832,
+        "output_tokens": 17476,
+        "recorded_cost_usd": null,
+        "attempts_with_recorded_cost": 0,
+        "cost_coverage": 0.0,
+        "attempts": 12,
+        "completed_attempts": 12,
+        "execution_successes": 12,
+        "interrupted_attempts": 0,
+        "reviewed_attempts": 12,
+        "decisively_reviewed_attempts": 12,
+        "accepted_attempts": 12,
+        "acceptance_rate": 1.0,
+        "review_coverage": 1.0,
+        "reported_intervention_minutes": 0.0,
+        "execution_seconds": 327.0372588634491
+      },
+      "results": [
+        {
+          "name": "dedupe",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "chunks",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "median",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "merge",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "slug",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "flatten",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "counts",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "clamp",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "windows",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "intervals",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "lookup",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "retry",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        }
+      ],
+      "attempts_with_retrieved_lessons": 0
+    },
+    "agent-on-v3": {
+      "tasks": 12,
+      "accepted": 12,
+      "metrics": {
+        "input_tokens": 1563904,
+        "cached_input_tokens": 1497344,
+        "output_tokens": 17644,
+        "recorded_cost_usd": null,
+        "attempts_with_recorded_cost": 0,
+        "cost_coverage": 0.0,
+        "recorded_cost_per_accepted_attempt": null,
+        "execution_seconds_per_accepted_attempt": 28.24447464942932,
+        "reported_intervention_minutes_per_accepted_attempt": 0.0,
+        "attempts": 12,
+        "completed_attempts": 12,
+        "execution_successes": 12,
+        "interrupted_attempts": 0,
+        "reviewed_attempts": 12,
+        "decisively_reviewed_attempts": 12,
+        "accepted_attempts": 12,
+        "acceptance_rate": 1.0,
+        "review_coverage": 1.0,
+        "reported_intervention_minutes": 0.0,
+        "execution_seconds": 338.93369579315186
+      },
+      "results": [
+        {
+          "name": "dedupe",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "chunks",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "median",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "merge",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "slug",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "flatten",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "counts",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "clamp",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "windows",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "intervals",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "lookup",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        },
+        {
+          "name": "retry",
+          "execution_status": "succeeded",
+          "verdict": "accepted",
+          "has_diff": true
+        }
+      ],
+      "attempts_with_retrieved_lessons": 12
+    }
+  }
+}

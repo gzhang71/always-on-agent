@@ -1,0 +1,16 @@
+diff --git a/solution.py b/solution.py
+index 2026ccf..ed4b0ad 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,10 @@
+ def solve(values):
+-    return values
++    flattened = []
++
++    for value in values:
++        if isinstance(value, list):
++            flattened.extend(solve(value))
++        else:
++            flattened.append(value)
++
++    return flattened

@@ -1,0 +1,147 @@
+{
+  "type": "harness-pilot-v1",
+  "manifest_digest": "661e427bb5770c421669d4eb0b2a5d6fc1de801731628a8a2e189c4bc1227090",
+  "baseline_id": 1,
+  "candidate_id": 2,
+  "baseline_digest": "31f5625440329019f6ed76e5594d6e95736349e7168e42b0795c5aed6aa8526d",
+  "candidate_digest": "ff174490f88d8d8be620c5da77c79238e9795fb3b4f14757f588ab970bb31070",
+  "model": "gpt-5.6-sol",
+  "calls_budget": 8,
+  "started": 1795471400.489517,
+  "complete": true,
+  "cases": [
+    {
+      "task": "dedupe",
+      "split": "development",
+      "variant": "baseline",
+      "attempt": 1,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 111153,
+      "usage_known": true,
+      "execution_seconds": 44.69267010688782
+    },
+    {
+      "task": "dedupe",
+      "split": "development",
+      "variant": "candidate",
+      "attempt": 2,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 132623,
+      "usage_known": true,
+      "execution_seconds": 41.26794910430908
+    },
+    {
+      "task": "median",
+      "split": "development",
+      "variant": "candidate",
+      "attempt": 3,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 102495,
+      "usage_known": true,
+      "execution_seconds": 37.42493414878845
+    },
+    {
+      "task": "median",
+      "split": "development",
+      "variant": "baseline",
+      "attempt": 4,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 101957,
+      "usage_known": true,
+      "execution_seconds": 37.96535563468933
+    },
+    {
+      "task": "intervals",
+      "split": "heldout",
+      "variant": "baseline",
+      "attempt": 5,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 102535,
+      "usage_known": true,
+      "execution_seconds": 37.44029378890991
+    },
+    {
+      "task": "intervals",
+      "split": "heldout",
+      "variant": "candidate",
+      "attempt": 6,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 103922,
+      "usage_known": true,
+      "execution_seconds": 32.70388722419739
+    },
+    {
+      "task": "retry",
+      "split": "heldout",
+      "variant": "candidate",
+      "attempt": 7,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 103738,
+      "usage_known": true,
+      "execution_seconds": 33.814537048339844
+    },
+    {
+      "task": "retry",
+      "split": "heldout",
+      "variant": "baseline",
+      "attempt": 8,
+      "execution_status": "succeeded",
+      "verdict": "accepted",
+      "reported_tokens": 102541,
+      "usage_known": true,
+      "execution_seconds": 31.898947954177856
+    }
+  ],
+  "eligible": false,
+  "policy": "Fixed checker, model, sandbox, task deadline and zero repairs across variants. Counterbalanced order. Adoption requires explicit review.",
+  "scores": {
+    "development": {
+      "baseline": 2,
+      "candidate": 2
+    },
+    "heldout": {
+      "baseline": 2,
+      "candidate": 2
+    }
+  },
+  "reported_tokens": {
+    "baseline": 418186,
+    "candidate": 442778
+  },
+  "usage_coverage_complete": true,
+  "reason": "No sufficient improvement or a regression; retain baseline",
+  "limits": "One run per condition is a screening result, not statistical proof. Explicit review is required before adoption.",
+  "finished": 1795471699.048645,
+  "review": {
+    "screening_with_current_rule": {
+      "eligible": false,
+      "scores": {
+        "development": {
+          "baseline": 2,
+          "candidate": 2
+        },
+        "heldout": {
+          "baseline": 2,
+          "candidate": 2
+        }
+      },
+      "reported_tokens": {
+        "baseline": 418186,
+        "candidate": 442778
+      },
+      "usage_coverage_complete": true,
+      "reason": "No sufficient improvement or a regression; retain baseline",
+      "limits": "One run per condition is a screening result, not statistical proof. Explicit review is required before adoption."
+    },
+    "adopted": false,
+    "reason": "Equal quality and more reported tokens; keep the baseline.",
+    "limits": "Fixture heldout labels are local to this pilot; tasks were previously used in the synthetic suite. This initial pilot predates engine-fingerprint binding and is observation-only, not reusable adoption evidence."
+  }
+}

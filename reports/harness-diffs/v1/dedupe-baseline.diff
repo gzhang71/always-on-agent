@@ -1,0 +1,12 @@
+diff --git a/solution.py b/solution.py
+index f588fb6..6c2921c 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,6 @@
+ def solve(values):
+-    return list(set(values))
++    unique = []
++    for value in values:
++        if value not in unique:
++            unique.append(value)
++    return unique

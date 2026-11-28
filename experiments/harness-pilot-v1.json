@@ -1,0 +1,69 @@
+{
+  "suite": "bounded-harness-pilot-v1",
+  "tasks": [
+    {
+      "id": "dedupe",
+      "split": "development",
+      "prompt": "Fix solution.py. Deduplicate values while preserving first-occurrence order, including unhashable values. Keep the solve signature and work only in this repository. Validate the change.",
+      "acceptance": "Deduplicate values while preserving first-occurrence order, including unhashable values.",
+      "files": {
+        "solution.py": "def solve(values):\n    return list(set(values))\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "check": [
+        "{python}",
+        "-c",
+        "import sys; sys.path.insert(0, sys.argv[1]); from solution import solve\nassert solve([3,1,3,2]) == [3,1,2]; assert solve([[1],[1],[2]]) == [[1],[2]]; assert solve([])==[]\nprint(\"oracle passed\")",
+        "{workspace}"
+      ]
+    },
+    {
+      "id": "median",
+      "split": "development",
+      "prompt": "Fix solution.py. Return the median without mutating input; average the middle pair for even lengths; reject empty input with ValueError. Keep the solve signature and work only in this repository. Validate the change.",
+      "acceptance": "Return the median without mutating input; average the middle pair for even lengths; reject empty input with ValueError.",
+      "files": {
+        "solution.py": "def solve(values):\n    return sorted(values)[len(values)//2]\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "check": [
+        "{python}",
+        "-c",
+        "import sys; sys.path.insert(0, sys.argv[1]); from solution import solve\na=[4,1,3,2]; assert solve(a)==2.5; assert a==[4,1,3,2]; assert solve([3,1,2])==2\ntry: solve([])\nexcept ValueError: pass\nelse: raise AssertionError('empty')\nprint(\"oracle passed\")",
+        "{workspace}"
+      ]
+    },
+    {
+      "id": "intervals",
+      "split": "heldout",
+      "prompt": "Fix solution.py. Merge overlapping or touching [start,end] intervals, sorting first without mutating the input. Keep the solve signature and work only in this repository. Validate the change.",
+      "acceptance": "Merge overlapping or touching [start,end] intervals, sorting first without mutating the input.",
+      "files": {
+        "solution.py": "def solve(values):\n    return values\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "check": [
+        "{python}",
+        "-c",
+        "import sys; sys.path.insert(0, sys.argv[1]); from solution import solve\na=[[5,7],[1,3],[3,6],[9,10]]; assert solve(a)==[[1,7],[9,10]]; assert a==[[5,7],[1,3],[3,6],[9,10]]; assert solve([])==[]\nprint(\"oracle passed\")",
+        "{workspace}"
+      ]
+    },
+    {
+      "id": "retry",
+      "split": "heldout",
+      "prompt": "Fix solution.py. Return exponential backoff base*2**attempt capped at cap. Reject negative attempt/base/cap; attempt must be a nonnegative integer. Keep the solve signature and work only in this repository. Validate the change.",
+      "acceptance": "Return exponential backoff base*2**attempt capped at cap. Reject negative attempt/base/cap; attempt must be a nonnegative integer.",
+      "files": {
+        "solution.py": "def solve(attempt, base, cap):\n    return base * attempt\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "check": [
+        "{python}",
+        "-c",
+        "import sys; sys.path.insert(0, sys.argv[1]); from solution import solve\nassert solve(0,2,30)==2; assert solve(4,2,10)==10\nfor args in [(-1,2,30),(1,-1,30),(1,2,-1),(1.5,2,30)]:\n try: solve(*args)\n except ValueError: pass\n else: raise AssertionError('invalid backoff')\nprint(\"oracle passed\")",
+        "{workspace}"
+      ]
+    }
+  ]
+}

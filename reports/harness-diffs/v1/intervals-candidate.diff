@@ -1,0 +1,17 @@
+diff --git a/solution.py b/solution.py
+index 2026ccf..169b755 100644
+--- a/solution.py
++++ b/solution.py
+@@ -1,2 +1,11 @@
+ def solve(values):
+-    return values
++    intervals = sorted(values, key=lambda interval: interval[0])
++    merged = []
++
++    for start, end in intervals:
++        if not merged or start > merged[-1][1]:
++            merged.append([start, end])
++        else:
++            merged[-1][1] = max(merged[-1][1], end)
++
++    return merged
