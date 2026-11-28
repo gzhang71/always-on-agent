@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-28T14:54:22.348776-08:00",
+  "suite": {
+    "tests": 112,
+    "passed": true,
+    "command": "python3 -m unittest discover -s tests -q",
+    "duration_seconds": 21.981
+  },
+  "model_calls": 0,
+  "isolated_fake_cli": {
+    "status": "succeeded",
+    "receipts": [
+      {
+        "key": "attempt:1:initial",
+        "verdict": "accepted"
+      },
+      {
+        "key": "fresh:1:ab4cf8578d8dda8385aa110fa3a9051d8359fc58bdaa0bc6b1bf4469b91086f7:6cb4ce762554a8ee4c39d8c8423f01ee738321dd8b2184ed3f870588ee791142:initial",
+        "verdict": "accepted"
+      }
+    ],
+    "source_unchanged": true,
+    "bundle_generated": true
+  },
+  "supervised_service": {
+    "jobs": {
+      "8": "succeeded",
+      "9": "completed_unverified"
+    },
+    "lanes": {
+      "legacy": {
+        "pid": 76172,
+        "heartbeat_age_seconds": 8606.991683244705,
+        "stopped": 1795897857.706133
+      },
+      "work": {
+        "pid": 26065,
+        "heartbeat_age_seconds": 0.07538819313049316,
+        "stopped": null
+      },
+      "monitor": {
+        "pid": 26065,
+        "heartbeat_age_seconds": 30.28642725944519,
+        "stopped": null
+      }
+    },
+    "passed": true
+  }
+}

@@ -1,0 +1,4 @@
+# Pinned from the selected Git commit before a coding task starts.
+# Existing tests remain protected; adding new tests is allowed.
+max_changed_files = 50
+regression = [["{python}", "-m", "unittest", "discover", "-s", "tests", "-q"]]

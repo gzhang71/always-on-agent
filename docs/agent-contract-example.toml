@@ -1,0 +1,11 @@
+# Copy to agent-contract.toml in your repository root and commit it.
+python = "python3"
+venv = true
+lockfiles = ["requirements.lock"]
+setup = [["{python}", "-m", "pip", "install", "-r", "{workspace}/requirements.lock"]]
+smoke = [["{python}", "-c", "import my_package"]]
+regression = [["{python}", "-m", "unittest", "discover", "-s", "tests", "-q"]]
+max_changed_files = 20
+allowed_paths = ["src/*", "tests/*", "docs/*", "README.md"]
+# Only explicitly approved exceptions should be committed here.
+allow_test_changes = []

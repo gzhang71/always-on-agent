@@ -1,4 +1,5 @@
 """Bounded prepare/execute/verify/repair lifecycle and structured evidence."""
+from pathlib import Path
 import json
 import time
 
@@ -53,7 +54,9 @@ def claimed(db, job):
     if cycle is None:
         # Persist a deadline once for the entire cycle, including queue backoff and repair.
         repairs = payload.get('repairs', 0)
-        duration = payload.get('task_timeout') or (job['timeout'] * (job['max_attempts'] + repairs) + payload.get('check_timeout', 60) * (1 + repairs))
+        fresh = job['kind'] == 'codex' and payload.get('isolate') and payload.get('check')
+        check_stages = 2 + len(payload.get('_contract', {}).get('smoke', [])) + len(payload.get('_contract', {}).get('regression', [])) if fresh else 1
+        duration = payload.get('task_timeout') or (job['timeout'] * (job['max_attempts'] + repairs) + payload.get('check_timeout', 60) * (1 + repairs) * check_stages)
         now = time.time()
         ident = db.execute('INSERT INTO cycles(job_id,started,deadline) VALUES(?,?,?)', (job['id'], now, now + duration)).lastrowid
         cycle = db.execute('SELECT * FROM cycles WHERE id=?', (ident,)).fetchone()
@@ -118,7 +121,7 @@ def conclude(db, job, category, feedback='', accepted=False):
             db.execute('UPDATE cycles SET repairs=repairs+1,feedback=? WHERE id=?',
                        (memory.redact(feedback[-3000:]), cycle['id']))
             trace(db, job['attempt_id'], 'repair', 'scheduled', {'source_attempt': job['attempt_id'], 'repair_number': cycle['repairs'] + 1})
-        elif not reason and policy == 'safe' and category in ('infrastructure', 'timeout', 'execution_failure') and cycle['failures'] < job['max_attempts'] - 1:
+        elif not reason and policy == 'safe' and category in ('provider_wait', 'infrastructure', 'timeout', 'execution_failure') and cycle['failures'] < job['max_attempts'] - 1:
             pending = True
             next_due += min(300, 2 ** min(cycle['failures'] + 1, 8))
             db.execute('UPDATE cycles SET failures=failures+1,feedback=? WHERE id=?',
@@ -126,7 +129,7 @@ def conclude(db, job, category, feedback='', accepted=False):
             trace(db, job['attempt_id'], 'retry', 'scheduled', {'category': category, 'due': next_due})
         request = durability.action(db, job['id'])
         uncertain = category in ('interrupted', 'timeout') and policy != 'safe'
-        review = category in ('unreviewed', 'checker_failure', 'verification_interrupted', 'artifact_failure') or uncertain
+        review = category in ('provider_wait', 'provider_blocked', 'unreviewed', 'checker_failure', 'verification_interrupted', 'artifact_failure') or uncertain
         if pending and category != 'interrupted':
             durability.checkpoint(db, job, 'execute')
         if request == 'cancel':
@@ -159,6 +162,20 @@ def conclude(db, job, category, feedback='', accepted=False):
             db.execute('UPDATE jobs SET last_error=? WHERE id=?', (memory.redact((feedback or category)[-16000:]), job['id']))
         db.execute('UPDATE jobs SET status=?,due=?,attempts=?,updated=? WHERE id=?',
                    (status, next_due, attempts, time.time(), job['id']))
+    if job.get('_venv') and (terminal or (status == 'pending' and category in ('task_result', 'provider_wait', 'infrastructure', 'execution_failure'))):
+        import shutil
+        shutil.rmtree(job['_venv'], ignore_errors=True)
+    if status not in ('pending', 'paused'):
+        try:
+            from .review import bundle
+            database = Path(db.execute('PRAGMA database_list').fetchone()[2])
+            destination = database.parent / 'reviews' / f'attempt-{job["attempt_id"]}-{time.time_ns()}'
+            result = bundle(db, job['id'], destination)
+            with db:
+                trace(db, job['attempt_id'], 'review', 'bundle', result)
+        except Exception as exc:
+            with db:
+                trace(db, job['attempt_id'], 'review', 'export_failed', {'error': str(exc)})
 
 
 def process(db, job, stop, heartbeat=None):
@@ -174,6 +191,15 @@ def process(db, job, stop, heartbeat=None):
     if not resumed:
         try:
             job = workspaces.prepare(db, job)
+            if job['kind'] == 'codex' and payload.get('isolate'):
+                from . import contracts
+                root = Path(job['cwd'])
+                for _ in Path(payload['_relative_cwd']).parts:
+                    root = root.parent
+                environment, python, venv = contracts.setup(db, job, root, stop, heartbeat)
+                job['_environment'] = environment
+                job['_python'] = python
+                job['_venv'] = str(venv) if venv else None
         except Exception as exc:
             finish(db, job, str(exc), '', hold=True)
             conclude(db, job, 'infrastructure', str(exc))
@@ -188,6 +214,12 @@ def process(db, job, stop, heartbeat=None):
             output = execute(execution_job, stop, db, heartbeat)
         except Exception as exc:
             category = classify(exc)
+            if job['kind'] == 'codex':
+                from . import providers
+                signal = providers.classify(str(exc))
+                if signal:
+                    providers.record(db, payload, signal, memory.redact(str(exc)))
+                    category = 'provider_wait' if signal in ('throttle', 'outage') and payload.get('retry_policy') == 'safe' else 'provider_blocked'
             finish(db, job, str(exc)[-16000:], '', hold=True, outcome_status='interrupted' if category == 'interrupted' else None)
             with db:
                 trace(db, job['attempt_id'], 'execute', 'failed', {'category': category, 'error': str(exc)[-3000:]})
@@ -198,6 +230,9 @@ def process(db, job, stop, heartbeat=None):
                     trace(db, job['attempt_id'], 'artifact', 'failed', {'error': str(artifact_error)})
             conclude(db, job, category, str(exc))
             return
+        if job['kind'] == 'codex':
+            from . import providers
+            providers.succeeded(db, payload)
         finish(db, job, None, output, hold=True)
         with db:
             trace(db, job['attempt_id'], 'execute', 'succeeded')
@@ -226,6 +261,9 @@ def process(db, job, stop, heartbeat=None):
         if result is None:
             conclude(db, job, 'unreviewed')
         else:
+            if result['verdict'] == 'accepted' and job['kind'] == 'codex' and payload.get('isolate'):
+                from .verification import verify
+                result = verify(db, job, stop, heartbeat)
             conclude(db, job, result['category'], result['output'], accepted=result['verdict'] == 'accepted')
     else:
         conclude(db, job, 'execution_complete', accepted=True)

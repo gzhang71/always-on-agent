@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.request
 
-from . import memory, evaluation, harness, lifecycle, durability, workspaces, feedback
+from . import memory, evaluation, harness, lifecycle, durability, workspaces, feedback, providers, contracts
 
 LOG = logging.getLogger("agent")
 
@@ -69,6 +69,7 @@ def connect(path):
     durability.schema(db)
     workspaces.schema(db)
     feedback.schema(db)
+    providers.schema(db)
     db.execute('PRAGMA foreign_keys=ON')
     path.chmod(0o600)
     return db
@@ -106,6 +107,9 @@ def enqueue(db, kind, payload, cwd, delay=0, interval=None, timeout=300, retries
         payload.setdefault('isolate', True)
         if payload['isolate']:
             workspaces.pin(payload, scope)
+            contracts.pin(payload)
+    if not isinstance(payload.get('provider_key', 'codex:default'), str):
+        raise ValueError('provider_key must be a string')
     payload.setdefault('harness_id', harness.active(db, scope))
     harness.get(db, payload['harness_id'])
     for field in ('task_timeout',):
@@ -143,7 +147,13 @@ def claim(db, lane="all"):
     # Serialize selection and transition even if another writer enqueues work.
     with db:
         db.execute("BEGIN IMMEDIATE")
-        job = db.execute("SELECT * FROM jobs WHERE status='pending' AND due<=? AND (?='all' OR (?='monitor' AND kind='http') OR (?='work' AND kind!='http')) ORDER BY due,id LIMIT 1", (time.time(), lane, lane, lane)).fetchone()
+        candidates = db.execute("SELECT * FROM jobs WHERE status='pending' AND due<=? AND (?='all' OR (?='monitor' AND kind='http') OR (?='work' AND kind!='http')) ORDER BY due,id", (time.time(), lane, lane, lane))
+        job = None
+        for candidate in candidates:
+            resumable = db.execute("SELECT 1 FROM checkpoints cp JOIN cycles c ON c.id=cp.cycle_id WHERE c.job_id=? AND c.status='active' AND cp.phase IN ('verify','finalize')", (candidate['id'],)).fetchone()
+            if candidate['kind'] != 'codex' or resumable or not providers.blocked(db, json.loads(candidate['payload'])):
+                job = candidate
+                break
         if job:
             saved = db.execute("SELECT cp.* FROM checkpoints cp JOIN cycles c ON c.id=cp.cycle_id WHERE c.job_id=? AND c.status='active' AND cp.phase IN ('verify','finalize') ORDER BY cp.cycle_id DESC LIMIT 1", (job['id'],)).fetchone()
             if saved:
@@ -295,6 +305,8 @@ def execute(job, stop, db=None, heartbeat=None):
     with tempfile.TemporaryFile() as output, tempfile.TemporaryDirectory(prefix='agent-receipts-') as receipt_dir:
         runner = str(Path(__file__).with_name('runner.py').resolve())
         environment = dict(os.environ)
+        environment.update(job.get("_environment", {}))
+        environment.update(payload.get("environment", {}))
         if db is not None and job['kind'] == 'codex':
             environment['ALWAYS_ON_AGENT_USAGE_PATH'] = str(Path(receipt_dir) / 'usage.jsonl')
         if db is not None and job.get('cycle_id'):
@@ -356,8 +368,11 @@ def check_attempt(db, job, stop, heartbeat=None):
     started = time.time()
     with db:
         lifecycle.trace(db, job['attempt_id'], 'verify', 'started', {'argv': payload['check']})
+    workspace_root = Path(job['cwd'])
+    for _ in Path(payload.get('_relative_cwd', '.')).parts:
+        workspace_root = workspace_root.parent
     check_job = dict(job, kind='command', timeout=payload.get('check_timeout', 60),
-                     payload=json.dumps({'argv': payload['check']}))
+                     payload=json.dumps({'argv': [a.replace('{python}', job.get('_python', sys.executable)).replace('{workspace}', str(workspace_root)) for a in payload['check']], 'environment': job.get('_environment', {})}))
     try:
         if payload.get('check_files') and memory.file_fingerprints(job['cwd'], payload['check_files']) != payload['check_fingerprints']:
             raise ValueError('Declared acceptance files changed; verification refused')
@@ -487,6 +502,7 @@ def main():
         sub.add_argument('--check', help='Predeclared acceptance command as a JSON argv array')
         sub.add_argument('--check-timeout', type=positive, default=60)
         sub.add_argument('--sandbox', choices=['read-only', 'workspace-write'], help='Explicit Codex sandbox for this job')
+        sub.add_argument('--provider-key', default='codex:default', help='Account admission key; never use to bypass provider restrictions')
         sub.add_argument('--model', help='Optional Codex model override; leaves global configuration unchanged')
         sub.add_argument('--no-memory', action='store_true', help='Disable lesson retrieval for this job')
         sub.add_argument('--acceptance', help='Define success before execution; saved with each attempt')
@@ -559,7 +575,7 @@ def main():
                 if not args.url.startswith(('http://', 'https://')):
                     parser.error('watch requires an http:// or https:// URL')
                 kind, payload = 'http', {'url': args.url}
-            payload.update(no_memory=args.no_memory, check_timeout=args.check_timeout, model=args.model, sandbox=args.sandbox,
+            payload.update(provider_key=args.provider_key, no_memory=args.no_memory, check_timeout=args.check_timeout, model=args.model, sandbox=args.sandbox,
                            task_timeout=args.task_timeout, max_tokens=args.max_tokens, repairs=args.repairs, check_reject_code=args.check_reject_code, check_files=args.check_file)
             if kind == 'codex':
                 payload.update(isolate=not args.in_place, base_ref=args.base_ref)

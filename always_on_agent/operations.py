@@ -15,6 +15,12 @@ from . import evaluation, memory
 
 
 def configure(commands):
+    provider = commands.add_parser('provider', help='Inspect or explicitly resume account-scoped admission')
+    provider.add_argument('provider_action', choices=['status', 'resume'])
+    provider.add_argument('--key', default='codex:default')
+    review = commands.add_parser('review', help='Export patch and validation evidence without publishing')
+    review.add_argument('id', type=int)
+    review.add_argument('--output', required=True)
     commands.add_parser('status', help='Show queue health and measured heartbeat coverage')
     mem = commands.add_parser('memory', help='Manage scoped, explicitly approved lessons')
     actions = mem.add_subparsers(dest='memory_action', required=True)
@@ -250,6 +256,7 @@ def status(db):
     latest = db.execute('SELECT * FROM worker_runs ORDER BY id DESC LIMIT 1').fetchone()
     active = age is not None and age <= 90 and latest is not None and latest['stopped'] is None
     return {'queue': {row[0]: row[1] for row in db.execute('SELECT status,COUNT(*) FROM jobs GROUP BY status')},
+            'providers': [dict(row) for row in db.execute('SELECT * FROM provider_state ORDER BY key')],
             'latest_worker_run': dict(latest) if latest else None,
             'lanes': {row['lane']:{'pid':row['pid'],'heartbeat_age_seconds':max(0,now-row['heartbeat']),'stopped':row['stopped']} for row in db.execute('SELECT r.* FROM worker_runs r WHERE r.id=(SELECT MAX(id) FROM worker_runs WHERE lane=r.lane)')},
             'heartbeat_samples': len(samples), 'observed_span_seconds': span,
@@ -262,7 +269,15 @@ def status(db):
 
 def dispatch(args, db, parser):
     try:
-        if args.action == 'status':
+        if args.action == 'provider':
+            from . import providers
+            if args.provider_action == 'resume':
+                providers.resume(db, args.key)
+            result = [dict(r) for r in db.execute('SELECT * FROM provider_state ORDER BY key')]
+        elif args.action == 'review':
+            from .review import bundle
+            result = bundle(db, args.id, args.output)
+        elif args.action == 'status':
             result = status(db)
         elif args.action == 'memory':
             action = args.memory_action

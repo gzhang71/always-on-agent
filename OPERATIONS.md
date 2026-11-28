@@ -107,3 +107,36 @@ python3 -m always_on_agent --db .agent/my-trials.sqlite3 real-trials report \
 ```
 
 Manifests pin a committed repository baseline, protect its existing tests, and specify independent acceptance commands before execution. Submissions are deduplicated by manifest digest and task ID. The initial two batches target ten actual defects/hardening tasks in this agent, not seeded toy functions. Each result has an isolated patch and checker evidence; review and selective integration are separate steps. Reviewer names are explicit: automated or agent review is not represented as human review. Human effort and billing remain unknown unless measured separately.
+
+## Provider admission, setup, and fresh replay
+
+Use `provider status` to inspect persistent account gates and `provider resume --key
+codex:default` after resolving a quota/authentication issue. The key represents an account,
+not a model; do not invent a new key to circumvent a limit. Affected coding submissions
+stay queued. The failed active turn requires review unless safe replay was predeclared;
+safe transient retries still obey the attempt cap and original task deadline. Provider
+cooldowns persist across worker restarts. No model call is needed to resume local checks.
+
+`agent-contract.toml` is read from the pinned Git commit, never from model-modified files.
+Commands are shell-free argv arrays. Repository setup/smoke/regression run at the root;
+acceptance runs at the original relative scope. `{python}` selects the contract interpreter
+or its fresh virtualenv. `{workspace}` points to the current checkout root. Cache keys
+include the interpreter/platform, contract digest, and current lockfile hashes. Only
+package downloads are shared; each stage installs into its own environment. Completed
+execution environments are removed after terminal decisions or a new repair/retry round;
+review/paused checkpoints retain their environment for resumption. Abandoned environments
+and package caches can be removed during planned maintenance with the worker stopped,
+after backing up the database and resolving active verification checkpoints.
+
+Fresh replay clones committed Git objects, checks out the pinned base with hooks disabled,
+and applies the exact recorded binary patch. It does not copy ignored or untracked
+execution state. Untracked nonignored deliverables are included when the artifact is
+captured. Existing tests, the pinned contract, declared acceptance files, file counts, and
+optional `allowed_paths` are checked before running fresh commands. Policy/setup errors
+need review; definitive functional rejection can use the bounded coding repair budget.
+No configured regression suite is reported as a coverage limitation, not as a suite pass.
+
+Review bundles are generated locally and traced; an export failure does not rewrite the
+job outcome. Re-export with `review JOB --output NEW_DIRECTORY`. Inspect status and the
+latest receipts, including the fresh-patch receipt, before integrating. Publication remains
+an explicit reviewer action; there is no automatic merge, push, or draft PR creation.

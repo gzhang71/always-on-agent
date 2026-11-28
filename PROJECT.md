@@ -34,3 +34,9 @@ A change is useful when it advances a measured key result, includes relevant acc
 - Require explicit safe replay declarations or acknowledged review when effects are uncertain.
 - Treat submission deduplication and downstream effect idempotency as separate guarantees.
 - Preserve final diagnostics and capture usage independently of diagnostic truncation.
+
+- Pause provider accounts on quota/authentication errors; do not switch models or credentials to bypass limits.
+- Pin environment and quality contracts before execution. Accept isolated coding only after fresh saved-patch replay and all declared checks.
+- Share dependency downloads, not mutable virtualenvs, across execution and verification.
+- Protect existing tests by default; require pinned exceptions for intentional test edits.
+- Export review evidence locally; publishing changes remains an explicit reviewer action.

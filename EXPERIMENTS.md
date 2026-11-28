@@ -13,7 +13,7 @@ The user has not yet specified a final OKR. The objective and targets below are 
 | KR1: Reliable operation | Complete a 7-day supervised run on an always-awake host; recover from 3 injected worker crashes within 60 seconds each, with no lost queued jobs. | launchd service installed; restart and stage-recovery trials pass. Seven-day target remains unmet; heartbeat history contains gaps. |
 | KR2: Useful coding outcomes | Complete 5 real coding tasks; each produces a reviewable change and passes its relevant checks. Record human interventions and failures. | Ten self-repository tasks evaluated: eight model executions/checks passed, two quota-limited runs needed local completion. Integrated checks pass; human productivity and billing are unmeasured. |
 | KR3: Actionable monitoring | Monitor 2 endpoints for 24 hours; detect 3 injected outages within the configured check interval plus retry budget and timeout; record recovery. | The controlled 24-hour two-endpoint run passed with 3,370 checks; external service availability remains unvalidated. |
-| KR4: Controlled execution | Demonstrate retry exhaustion, timeout, graceful stop, and crash recovery; document duplicate-execution behavior and permission boundaries. | 89 tests pass, including verification-only recovery after an actual worker kill, uncertain-effect review, job controls, isolated patches, and monitoring under a busy work lane. |
+| KR4: Controlled execution | Demonstrate retry exhaustion, timeout, graceful stop, and crash recovery; document duplicate-execution behavior and permission boundaries. | 112 tests pass, including verification-only recovery after an actual worker kill, uncertain-effect review, job controls, isolated patches, and monitoring under a busy work lane. |
 
 ## Milestone scoreboard
 
@@ -121,6 +121,37 @@ The user has not yet specified a final OKR. The objective and targets below are 
 **Documentation:** README now contains a visually inspected [workflow SVG](docs/diagrams/agent-workflow.svg), [PNG preview](docs/diagrams/agent-workflow.png), and [editable Excalidraw scene](docs/diagrams/agent-workflow.excalidraw). [OPERATIONS.md](OPERATIONS.md) explains the new guarantees and boundaries.
 
 **Decision:** Keep explicit operator review for uncertain effects and partial-provider failures. Do not turn ten accepted final changes into a claim of ten autonomous successes. Keep the baseline harness: there is still no measured general benefit from automatic harness expansion or additional memory.
+
+
+## 2026-11-28 — P0/P1 provider controls and reproducible delivery
+
+**Milestones:** M02, M05; contributes to KR2 and KR4, while preserving KR3's dedicated monitor lane.
+
+**Status:** Implemented and locally validated. No new live-model evaluation was run.
+
+| Priority | Change | Local evidence |
+| --- | --- | --- |
+| P0 | Persist account-scoped quota/authentication gates and transient-provider cooldowns; skip gated coding admission without consuming attempts. | Typed-error tests, unaffected command admission, verification-only admission, cooldown expiry, and safe-retry cap tests. |
+| P0 | Replay the SHA-256-verified saved patch on a fresh checkout before accepting isolated coding. | Hidden ignored state fails; new deliverables replay; missing/tampered artifacts supersede primary acceptance; explicit verification reruns get separate receipts. |
+| P1 | Pin interpreter, lockfile hashes, setup/smoke/regression commands, and change policy from a committed repository contract. | Contract validation and lockfile cache-key tests; execution and verification use distinct virtualenvs with a shared download cache. |
+| P1 | Gate changed-file count, protected existing tests, allowed paths, and declared regression suite. | Policy rejection and explicit test-exception tests, plus an actual regression failure. |
+| P1 | Produce review-ready patch, JSON, and Markdown bundles with commands, results, base commit, and limitations. | Full fake-CLI lifecycle generates both acceptance receipts and a bundle; exports refuse overwrite and verify artifact hashes. |
+
+**Evidence:** `python3 -m unittest discover -s tests -q` passes 112 tests.
+[Smoke report](reports/p0-p1-validation.json) records a deterministic fake-Codex task,
+unchanged source checkout, fresh regression/acceptance, generated bundle, and checked
+command plus localhost HTTP work through the restarted launchd service. Database backup
+was taken before restart. README, operations guide, example contract, and SVG/PNG/editable
+workflow were updated and visually inspected.
+
+**Decision / limits:** Share download caches, not mutable installed environments, so
+verification cannot inherit execution package changes. Repeated environment installation
+is an intentional cost. No external-service or live-provider performance claim follows
+from these tests; the prior quota-limited runs remain in the record. Optional draft PR
+publication remains an explicitly authorized reviewer action using the exported bundle;
+the worker does not publish automatically. Semantic scope and checker independence still
+need human review, especially without an `allowed_paths` or regression declaration.
+
 
 ## Experiment backlog
 

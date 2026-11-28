@@ -152,3 +152,61 @@ python3 -m always_on_agent soak --seconds 86400 --interval 60 --output .agent/so
 Output directories must be new. The 12-task suite includes independent assertion commands, isolated Git fixtures, saved diffs, attempt databases, usage, and incremental reports. Agent fixtures explicitly use `workspace-write`. `baseline` leaves broken fixtures unchanged as a negative control; it is not a skilled human baseline. Memory-on uses reviewed fixture-authored hints, not organically learned experience. Repeat with real tasks and counterbalanced run order before concluding memory improves outcomes. Report acceptance over all benchmark tasks, including execution failures, rather than only reviewed successes.
 
 `probe` runs three bounded worker crash/restart trials, outage/recovery transitions on two localhost endpoints, and shutdown with a SIGTERM-resistant child. `soak` monitors two localhost endpoints over the requested duration, injecting three outages and updating `report.json`. It is a controlled reliability experiment, not evidence about external service availability. `scripts/run_soak.py` can run it independently of a terminal. See [reports](reports) for retained result summaries and [EXPERIMENTS.md](EXPERIMENTS.md) for current long-run status.
+
+### Provider controls and reproducible verification
+
+Coding jobs use account-scoped admission control. Typed quota/authentication errors pause
+that account until explicit operator action; throttling and provider outages use bounded
+cooldowns. Commands, HTTP monitoring, and saved local verification can continue. Jobs
+waiting for admission do not consume attempts. Unknown errors retain the normal retry
+policy; execution defaults to `never` because a failed provider turn may already have
+changed files or called tools. No account or model switching bypasses limits.
+
+```sh
+always-on-agent provider status
+# After resolving quota/authentication or the provider incident:
+always-on-agent provider resume --key codex:default
+# An interrupted/failed turn may also need explicit job review and acknowledgement:
+always-on-agent job inspect 12
+always-on-agent job retry 12 --acknowledge-effects
+```
+
+For isolated coding with an acceptance check, acceptance now requires replaying the saved
+SHA-256-verified patch onto a fresh checkout of the pinned base, followed by smoke checks,
+the declared regression suite, and the acceptance check. Ignored files and execution-only
+state do not accompany the patch. Verification receipts bind the attempt, patch, and
+contract, and survive restarts. This is checkout reproducibility, not an operating-system
+sandbox or proof that a checker cannot access external services or files.
+
+Commit an `agent-contract.toml` at your repository root to declare interpreter, lockfiles,
+setup commands, smoke checks, regression commands, changed-file limits, and allowed paths.
+See [the example](docs/agent-contract-example.toml). Commands are argv arrays; `{python}`
+and `{workspace}` expand without a shell. Setup and contract checks run at the repository
+root; the acceptance command runs at the submitted scope. The contract and lockfile hashes
+are pinned at enqueue. A task cannot weaken its own contract. Existing tests are frozen
+unless the pinned contract explicitly allows their paths; new test files are allowed.
+Without `allowed_paths`, file count and test protection still apply, but unrelated edits
+need human review. Without `regression`, the bundle explicitly reports missing suite
+coverage. This repository declares its full unit suite in [its contract](agent-contract.toml).
+
+With `venv = true`, execution and replay each get a new virtualenv. Download caches are
+keyed by interpreter/platform identity, contract, and actual lockfile contents; mutable
+installed environments are never reused across these stages. This trades repeated local
+installation for independent verification. Setup commands can use network access when
+explicitly declared. The total task deadline also covers setup and checks; increase
+`--task-timeout` for repositories with costly setup.
+
+### Review delivery
+
+Each concluded attempt produces a private `.agent/reviews/attempt-*/` bundle with
+`REVIEW.md`, `result.json`, and `changes.patch` when available. Review export is also explicit:
+
+```sh
+always-on-agent review 12 --output /tmp/agent-review-12
+```
+
+Exports refuse existing destinations and validate the patch digest. Bundles include the
+goal, base, final status, validation commands/results, and missing coverage. They do not
+publish, push, or open a PR. After explicit authorization, a reviewer can use the exported
+summary and patch to prepare a draft PR on the retained task branch. The worker has no
+automatic PR publication path.
