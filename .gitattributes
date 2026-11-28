@@ -1,0 +1,2 @@
+# Preserve byte-exact unified-diff evidence, including single-space context lines.
+reports/real-tasks/**/*.patch -whitespace
