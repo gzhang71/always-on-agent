@@ -1,0 +1,339 @@
+{
+  "date": "2026-11-28",
+  "baseline": "b522458",
+  "tasks": 10,
+  "model_execution_successes": 8,
+  "predeclared_checker_acceptances": 8,
+  "locally_validated_final_changes": 10,
+  "batches": [
+    {
+      "manifest": "214d4a89d3db97cff371d431fffd4dc93ec7c21051955adb926ac8c7f2db6bd1",
+      "tasks": [
+        {
+          "task": "unique-billing-receipts",
+          "job": 1,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 1,
+              "path": "reports/real-tasks/v1/unique-billing-receipts-1.patch",
+              "digest": "127d2201c816938f900ec8ac35940389ee7947885c5220c395e2a759bcf944d4",
+              "bytes": 3475,
+              "created": 1795894911.931299
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed the atomic INSERT/NOT EXISTS billing guard and focused regressions; independent receipt oracle passed. Human review effort is unmeasured.",
+            "notes": "Integrated the receipt function and new regression tests without replacing the current event parser."
+          }
+        },
+        {
+          "task": "failed-backup-cleanup",
+          "job": 2,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 2,
+              "path": "reports/real-tasks/v1/failed-backup-cleanup-1.patch",
+              "digest": "50249d9779129e06b756244fecf6ecf7b58ea19a388bac0d4758980507d7ece4",
+              "bytes": 3622,
+              "created": 1795894996.9796312
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed cleanup propagation, target close handling and inode guard; independent backup failure/success checks passed. Human effort unmeasured.",
+            "notes": "Integrated only backup() and focused tests; preserved the newer CLI and retention logic."
+          }
+        },
+        {
+          "task": "serialized-memory-budget",
+          "job": 3,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 3,
+              "path": "reports/real-tasks/v1/serialized-memory-budget-1.patch",
+              "digest": "5897ee8b58254503527b90a3911f923c4c292f2ca546fc0067b99f19ba4fcff2",
+              "bytes": 3429,
+              "created": 1795895041.953892
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed exact JSON container/separator accounting and boundary tests; independent memory oracle passed. Human effort unmeasured.",
+            "notes": "Integrated only the selection-budget block, retaining worktree-aware freshness and feedback filtering."
+          }
+        },
+        {
+          "task": "pilot-report-validation",
+          "job": 4,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 4,
+              "path": "reports/real-tasks/v1/pilot-report-validation-1.patch",
+              "digest": "28e5a31408bc27466364338c44622d6de884cbfa0f749b067324da12e6b9e17c",
+              "bytes": 3411,
+              "created": 1795895083.075069
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed split-identity and strict-boolean coverage validation; independent pilot oracle and added malformed-input regressions passed. Human effort unmeasured.",
+            "notes": ""
+          }
+        },
+        {
+          "task": "queue-and-history-indexes",
+          "job": 5,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 5,
+              "path": "reports/real-tasks/v1/queue-and-history-indexes-1.patch",
+              "digest": "bc8f5866bc846e0b624dc6efb371bb8a9db1c3a4246df9d345a813b7d276e89d",
+              "bytes": 6134,
+              "created": 1795895151.148329
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed additive index definitions, repeated-connect data preservation and operational query-plan assertions; independent oracle passed. Human effort unmeasured.",
+            "notes": "Integrated three indexes and migration/query-plan regression tests into the current worker."
+          }
+        }
+      ],
+      "execution_successes": 5,
+      "predeclared_check_acceptances": 5,
+      "accepted": 5,
+      "explicit_reviews": 5,
+      "limits": "Recorded checks and reviews; no inference of unreported human effort or general production effectiveness.",
+      "batch": "v1",
+      "metrics": {
+        "completed_cycles_with_timing": 5,
+        "automatically_accepted_cycles": 5,
+        "total_cycle_wall_seconds": 292.85376596450806,
+        "cycle_wall_seconds_per_automatically_accepted_cycle": 58.57075319290161,
+        "input_tokens": 1183042,
+        "cached_input_tokens": 1077248,
+        "output_tokens": 15366,
+        "recorded_cost_usd": null,
+        "attempts_with_recorded_cost": 0,
+        "cost_coverage": 0.0,
+        "recorded_cost_per_accepted_attempt": null,
+        "execution_seconds_per_accepted_attempt": 58.32846441268921,
+        "reported_intervention_minutes_per_accepted_attempt": 0.0,
+        "attempts": 5,
+        "completed_attempts": 5,
+        "execution_successes": 5,
+        "interrupted_attempts": 0,
+        "reviewed_attempts": 5,
+        "decisively_reviewed_attempts": 5,
+        "accepted_attempts": 5,
+        "acceptance_rate": 1.0,
+        "review_coverage": 1.0,
+        "reported_intervention_minutes": 0.0,
+        "execution_seconds": 291.64232206344604
+      }
+    },
+    {
+      "manifest": "e68cb4a38643680bae43ebb3f7153d1e4100a7e193608d93ab4a310a073adf70",
+      "tasks": [
+        {
+          "task": "validate-trial-manifests",
+          "job": 1,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 1,
+              "path": "reports/real-tasks/v2/validate-trial-manifests-1.patch",
+              "digest": "24bdb67980e6eb64134b8a31000299f78e905edc546a3577b9be24e2fdf3e67a",
+              "bytes": 5045,
+              "created": 1795895371.333549
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed malformed lesson/path validation. Refined argv validation to reject an empty executable while preserving valid empty data arguments; independent oracle remains satisfied. Human effort unmeasured.",
+            "notes": "Integrated load_manifest and renamed its added tests to preserve existing pilot decision tests. Compatibility adjustment was made during review; this was not an untouched automatic merge."
+          }
+        },
+        {
+          "task": "validate-enqueue-bounds",
+          "job": 2,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 2,
+              "path": "reports/real-tasks/v2/validate-enqueue-bounds-1.patch",
+              "digest": "9064bfd42f1f3ab3cc9cf03b6d6a0f7651e36c4d78f0fdecb6c51331e51cdc39",
+              "bytes": 3614,
+              "created": 1795895424.898551
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed finite numeric bounds and no-write failure behavior; independent enqueue oracle passed. Normalized validated duration values for consistent persistence. Human effort unmeasured.",
+            "notes": ""
+          }
+        },
+        {
+          "task": "reject-truncated-memory-claims",
+          "job": 3,
+          "state": "succeeded",
+          "attempts": 1,
+          "execution_status": "succeeded",
+          "predeclared_check_verdict": "accepted",
+          "verdict": "accepted",
+          "reviewer": "codex-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 3,
+              "path": "reports/real-tasks/v2/reject-truncated-memory-claims-1.patch",
+              "digest": "b8c2158a9831d780fff7160f89e10e76bf8d798874a927671c3f01e0ed69a123",
+              "bytes": 4189,
+              "created": 1795895471.6726348
+            }
+          ],
+          "review": {
+            "evidence": "Reviewed rejection before writes, exact bounds and removal of silent claim/evidence truncation; independent claim-fidelity oracle passed. Human effort unmeasured.",
+            "notes": ""
+          }
+        },
+        {
+          "task": "validate-benchmark-comparisons",
+          "job": 4,
+          "state": "failed",
+          "attempts": 1,
+          "execution_status": "failed",
+          "predeclared_check_verdict": null,
+          "verdict": "accepted",
+          "reviewer": "codex-local-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 4,
+              "path": "reports/real-tasks/v2/validate-benchmark-comparisons-1.patch",
+              "digest": "9c37abc0bc17a496ea8e71fc79b1314d2f0ae5545f1813b1d6ff1eafd8dd2342",
+              "bytes": 4857,
+              "created": 1795895507.2401679
+            }
+          ],
+          "review": {
+            "evidence": "partial model patch validated locally after provider quota failure; fixed independent oracle passed: comparison validation passed. Human effort unmeasured.",
+            "notes": "Execution failure is preserved; this is not counted as an autonomous or successful model execution."
+          },
+          "execution_failure": "provider_usage_limit"
+        },
+        {
+          "task": "receipt-attempt-references",
+          "job": 5,
+          "state": "failed",
+          "attempts": 1,
+          "execution_status": "failed",
+          "predeclared_check_verdict": null,
+          "verdict": "accepted",
+          "reviewer": "codex-local-review",
+          "reported_review_minutes": 0.0,
+          "artifacts": [
+            {
+              "attempt_id": 5,
+              "path": "reports/real-tasks/v2/receipt-attempt-references-1.patch",
+              "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "bytes": 0,
+              "created": 1795895509.603734
+            },
+            {
+              "attempt_id": 5,
+              "path": "reports/real-tasks/v2/receipt-attempt-references-2.patch",
+              "digest": "859ae199685ba9807b77af5c31a022a8f4d2c92572a7d8529ecb4f2a139989ac",
+              "bytes": 2008,
+              "created": 1795897632.99327
+            }
+          ],
+          "review": {
+            "evidence": "manual implementation after the provider quota blocked model startup; fixed independent oracle passed: receipt field validation passed. Human effort unmeasured.",
+            "notes": "Execution failure is preserved; this is not counted as an autonomous or successful model execution."
+          },
+          "execution_failure": "provider_usage_limit"
+        }
+      ],
+      "execution_successes": 3,
+      "predeclared_check_acceptances": 3,
+      "accepted": 5,
+      "explicit_reviews": 5,
+      "limits": "Recorded checks and reviews; no inference of unreported human effort or general production effectiveness.",
+      "batch": "v2",
+      "metrics": {
+        "completed_cycles_with_timing": 5,
+        "automatically_accepted_cycles": 3,
+        "total_cycle_wall_seconds": 193.4918372631073,
+        "cycle_wall_seconds_per_automatically_accepted_cycle": 64.49727908770244,
+        "input_tokens": 735886,
+        "cached_input_tokens": 680448,
+        "output_tokens": 9034,
+        "recorded_cost_usd": null,
+        "attempts_with_recorded_cost": 0,
+        "cost_coverage": 0.0,
+        "recorded_cost_per_accepted_attempt": null,
+        "execution_seconds_per_accepted_attempt": 38.55303683280945,
+        "reported_intervention_minutes_per_accepted_attempt": 0.0,
+        "attempts": 5,
+        "completed_attempts": 5,
+        "execution_successes": 3,
+        "interrupted_attempts": 0,
+        "reviewed_attempts": 5,
+        "decisively_reviewed_attempts": 5,
+        "accepted_attempts": 5,
+        "acceptance_rate": 1.0,
+        "review_coverage": 1.0,
+        "reported_intervention_minutes": 0.0,
+        "execution_seconds": 192.76518416404724
+      }
+    }
+  ],
+  "interventions": [
+    "One generated argument validator was refined during review to preserve valid empty data arguments.",
+    "Provider quota stopped trial v2/4 after it wrote a patch; that partial patch was checked and integrated locally.",
+    "Provider quota blocked v2/5 before code changes; its receipt-field validation was implemented and checked locally."
+  ],
+  "limits": "Self-repository fixes with visible task specifications. Eight automatic model/check successes, not ten autonomous successes. Local agent review and manual completion are explicit; human review time and billing are unmeasured. Not a generalization or productivity benchmark."
+}

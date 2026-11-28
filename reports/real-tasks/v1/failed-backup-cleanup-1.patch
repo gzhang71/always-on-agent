@@ -1,0 +1,97 @@
+diff --git a/always_on_agent/operations.py b/always_on_agent/operations.py
+index 8ab338d..e26effb 100644
+--- a/always_on_agent/operations.py
++++ b/always_on_agent/operations.py
+@@ -108,11 +108,23 @@ def backup(db, destination):
+     path.parent.mkdir(parents=True, exist_ok=True)
+     # Exclusive creation prevents clobbering existing backups.
+     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
++    created = os.fstat(descriptor)
+     os.close(descriptor)
+-    target = sqlite3.connect(path)
++    target = None
+     try:
++        target = sqlite3.connect(path)
+         db.backup(target)
+-    finally:
++    except BaseException:
++        # Preserve the backup error even if closing or removing the partial file fails.
++        if target is not None:
++            with contextlib.suppress(BaseException):
++                target.close()
++        with contextlib.suppress(OSError):
++            current = path.stat(follow_symlinks=False)
++            if (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino):
++                path.unlink()
++        raise
++    else:
+         target.close()
+     return str(path)
+ 
+diff --git a/tests/test_operations.py b/tests/test_operations.py
+new file mode 100644
+index 0000000..919995c
+--- /dev/null
++++ b/tests/test_operations.py
+@@ -0,0 +1,61 @@
++from pathlib import Path
++import sqlite3
++import tempfile
++import unittest
++from unittest.mock import patch
++
++from always_on_agent.operations import backup
++
++
++class BackupTests(unittest.TestCase):
++    def test_failed_backup_closes_target_removes_partial_and_propagates(self):
++        error = RuntimeError('backup failed')
++        source = unittest.mock.Mock()
++        source.backup.side_effect = error
++        target = unittest.mock.Mock()
++
++        with tempfile.TemporaryDirectory() as root:
++            destination = Path(root) / 'backup.db'
++            with patch('always_on_agent.operations.sqlite3.connect', return_value=target):
++                with self.assertRaises(RuntimeError) as raised:
++                    backup(source, destination)
++
++            self.assertIs(raised.exception, error)
++            target.close.assert_called_once_with()
++            self.assertFalse(destination.exists())
++
++    def test_failed_backup_never_removes_preexisting_destination(self):
++        source = unittest.mock.Mock()
++        source.backup.side_effect = RuntimeError('backup failed')
++
++        with tempfile.TemporaryDirectory() as root:
++            destination = Path(root) / 'backup.db'
++            destination.write_bytes(b'existing backup')
++
++            with self.assertRaises(ValueError):
++                backup(source, destination)
++
++            self.assertEqual(destination.read_bytes(), b'existing backup')
++            source.backup.assert_not_called()
++
++    def test_successful_backup_remains_usable(self):
++        source = sqlite3.connect(':memory:')
++        source.execute('CREATE TABLE records(value TEXT)')
++        source.execute("INSERT INTO records VALUES('saved')")
++        source.commit()
++
++        try:
++            with tempfile.TemporaryDirectory() as root:
++                destination = Path(root) / 'backup.db'
++                self.assertEqual(backup(source, destination), str(destination.resolve()))
++                saved = sqlite3.connect(destination)
++                try:
++                    self.assertEqual(saved.execute('SELECT value FROM records').fetchone()[0], 'saved')
++                finally:
++                    saved.close()
++        finally:
++            source.close()
++
++
++if __name__ == '__main__':
++    unittest.main()

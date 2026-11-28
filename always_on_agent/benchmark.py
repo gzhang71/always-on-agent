@@ -53,7 +53,7 @@ def benchmark(args):
                 ident = memory.add(db, repo, lesson, 'Synthetic fixture specification; controlled benchmark reference', days=1)
                 memory.change(db, ident, 'approve', 'benchmark-fixture')
             checker = [sys.executable, '-c', f'import sys; sys.path.insert(0, {str(repo)!r}); from solution import solve\n' + oracle + '\nprint("oracle passed")']
-            payload = {'sandbox': 'workspace-write', 'model': args.model, 'check': checker, 'check_timeout': 10, 'no_memory': args.memory == 'off'}
+            payload = {'isolate': False, 'sandbox': 'workspace-write', 'model': args.model, 'check': checker, 'check_timeout': 10, 'no_memory': args.memory == 'off'}
             if args.mode == 'baseline':
                 payload['argv'] = [sys.executable, '-c', 'pass']
                 kind = 'command'
@@ -90,10 +90,29 @@ def compare(without_memory, with_memory):
         path = Path(path).expanduser()
         return json.loads((path / 'report.json' if path.is_dir() else path).read_text())
     before, after = read(without_memory), read(with_memory)
+
+    def validate_results(report):
+        if not isinstance(report,dict):
+            raise ValueError('Benchmark report must be an object')
+        results = report.get('results')
+        if not isinstance(results,list) or not results:
+            raise ValueError('Benchmark reports must contain at least one result')
+        names = []
+        for result in results:
+            if (not isinstance(result, dict) or not isinstance(result.get('name'),str) or not result['name'].strip()
+                    or 'verdict' not in result or result['verdict'] not in ('accepted','rejected','inconclusive',None)):
+                raise ValueError('Each benchmark result must contain name and verdict fields')
+            if result['name'] in names:
+                raise ValueError('Benchmark reports must not contain duplicate fixture names')
+            names.append(result['name'])
+        return names
+
+    before_names = validate_results(before)
+    after_names = validate_results(after)
     if (before['suite'] != after['suite'] or before['mode'] != 'agent' or after['mode'] != 'agent'
             or before['memory'] != 'off' or after['memory'] != 'on'
             or before.get('model') != after.get('model')
-            or [x['name'] for x in before['results']] != [x['name'] for x in after['results']]):
+            or before_names != after_names):
         raise ValueError('Compare matched agent runs with identical suite, model, and tasks, ordered memory off then on')
     def rate(report):
         return sum(x['verdict'] == 'accepted' for x in report['results']) / len(report['results'])

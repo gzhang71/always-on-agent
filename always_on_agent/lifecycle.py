@@ -2,7 +2,7 @@
 import json
 import time
 
-from . import harness, memory
+from . import harness, memory, durability, workspaces
 
 
 class ExecutionError(RuntimeError):
@@ -79,6 +79,9 @@ def budget_reason(db, job):
         return 'wall_time'
     maximum = json.loads(job['payload']).get('max_tokens')
     if maximum is not None:
+        incomplete = db.execute('SELECT 1 FROM usage_integrity u JOIN attempt_cycles ac ON ac.attempt_id=u.attempt_id WHERE ac.cycle_id=? AND u.complete=0 LIMIT 1', (job['cycle_id'],)).fetchone()
+        if incomplete:
+            return 'usage_unavailable'
         missing = db.execute('''SELECT 1 FROM attempt_cycles ac
             JOIN outcomes o ON o.attempt_id=ac.attempt_id JOIN attempt_specs s ON s.attempt_id=ac.attempt_id
             WHERE ac.cycle_id=? AND json_extract(s.spec,'$.kind')='codex'
@@ -107,31 +110,51 @@ def conclude(db, job, category, feedback='', accepted=False):
         reason = budget_reason(db, job)
         next_due = time.time()
         pending = False
+        policy = payload.get('retry_policy', 'never')
         if category == 'interrupted':
-            pending = True
+            pending = policy == 'safe' and not reason
         elif not reason and category == 'task_result' and job['kind'] == 'codex' and cycle['repairs'] < payload.get('repairs', 0):
             pending = True
             db.execute('UPDATE cycles SET repairs=repairs+1,feedback=? WHERE id=?',
                        (memory.redact(feedback[-3000:]), cycle['id']))
             trace(db, job['attempt_id'], 'repair', 'scheduled', {'source_attempt': job['attempt_id'], 'repair_number': cycle['repairs'] + 1})
-        elif not reason and category in ('infrastructure', 'timeout', 'execution_failure') and cycle['failures'] < job['max_attempts'] - 1:
+        elif not reason and policy == 'safe' and category in ('infrastructure', 'timeout', 'execution_failure') and cycle['failures'] < job['max_attempts'] - 1:
             pending = True
             next_due += min(300, 2 ** min(cycle['failures'] + 1, 8))
             db.execute('UPDATE cycles SET failures=failures+1,feedback=? WHERE id=?',
                        (memory.redact(feedback[-3000:]), cycle['id']))
             trace(db, job['attempt_id'], 'retry', 'scheduled', {'category': category, 'due': next_due})
-        if pending:
-            status, attempts = 'pending', job['attempts']
+        request = durability.action(db, job['id'])
+        uncertain = category in ('interrupted', 'timeout') and policy != 'safe'
+        review = category in ('unreviewed', 'checker_failure', 'verification_interrupted', 'artifact_failure') or uncertain
+        if pending and category != 'interrupted':
+            durability.checkpoint(db, job, 'execute')
+        if request == 'cancel':
+            status, pending = 'cancelled', False
+        elif request == 'pause' and not uncertain:
+            status, pending = 'paused', False
+        elif pending:
+            status = 'pending'
+        elif review:
+            status = 'needs_review'
+        elif accepted:
+            status = 'succeeded' if category == 'accepted' else 'completed_unverified'
         else:
-            db.execute('UPDATE cycles SET status=?,completed=? WHERE id=?', (category, time.time(), cycle['id']))
-            if job['interval'] is not None:
+            status = 'failed'
+        attempts = job['attempts']
+        terminal = status not in ('pending', 'paused', 'needs_review')
+        if terminal:
+            db.execute('UPDATE cycles SET status=?,completed=? WHERE id=?', (category if status != 'cancelled' else 'cancelled', time.time(), cycle['id']))
+            durability.checkpoint(db, job, 'done')
+            if job['interval'] is not None and status != 'cancelled':
                 status, attempts, next_due = 'pending', 0, time.time() + job['interval']
-            else:
-                status, attempts = ('succeeded' if accepted else 'failed'), job['attempts']
+        if status != 'pending' or terminal:
             trace(db, job['attempt_id'], 'finish', 'completed',
-                  {'category': category, 'verified': accepted and category == 'accepted', 'budget_limit': reason})
+                  {'category': category, 'verified': accepted and category == 'accepted', 'budget_limit': reason, 'state': status})
         from .evaluation import transition
         transition(db, job, None if accepted else (feedback or category))
+        if accepted:
+            db.execute('UPDATE jobs SET last_error=NULL WHERE id=?', (job['id'],))
         if not accepted:
             db.execute('UPDATE jobs SET last_error=? WHERE id=?', (memory.redact((feedback or category)[-16000:]), job['id']))
         db.execute('UPDATE jobs SET status=?,due=?,attempts=?,updated=? WHERE id=?',
@@ -142,34 +165,59 @@ def process(db, job, stop, heartbeat=None):
     from .cli import execute, finish, check_attempt
     payload = json.loads(job['payload'])
     budget = budget_reason(db, job)
-    if budget:
-        finish(db, job, f'Task budget exhausted: {budget}', '', hold=True)
-        conclude(db, job, 'budget_exhausted', budget)
+    resumed = job.get('resume_phase') in ('verify', 'finalize')
+    if budget and (not resumed or budget == 'wall_time'):
+        if not resumed:
+            finish(db, job, f'Task budget exhausted: {budget}', '', hold=True)
+        conclude(db, job, 'unreviewed' if resumed else 'budget_exhausted', budget)
         return
-    execution_job = dict(job, timeout=min(job['timeout'], max(.01, job['deadline'] - time.time())))
-    with db:
-        version = harness.get(db, payload.get('harness_id'))
-        trace(db, job['attempt_id'], 'prepare', 'harness', {'id': version['id'], 'digest': version['digest'], 'config': version['config']})
-        trace(db, job['attempt_id'], 'execute', 'started', {'timeout': execution_job['timeout'], 'kind': job['kind']})
-    try:
-        output = execute(execution_job, stop, db, heartbeat)
-    except Exception as exc:
-        category = classify(exc)
-        finish(db, job, str(exc)[-16000:], '', hold=True, outcome_status='interrupted' if category == 'interrupted' else None)
+    if not resumed:
+        try:
+            job = workspaces.prepare(db, job)
+        except Exception as exc:
+            finish(db, job, str(exc), '', hold=True)
+            conclude(db, job, 'infrastructure', str(exc))
+            return
+        execution_job = dict(job, timeout=min(job['timeout'], max(.01, job['deadline'] - time.time())))
         with db:
-            trace(db, job['attempt_id'], 'execute', 'failed', {'category': category, 'error': str(exc)[-3000:]})
-        conclude(db, job, category, str(exc))
+            version = harness.get(db, payload.get('harness_id'))
+            trace(db, job['attempt_id'], 'prepare', 'harness', {'id': version['id'], 'digest': version['digest'], 'config': version['config']})
+            trace(db, job['attempt_id'], 'execute', 'started', {'timeout': execution_job['timeout'], 'kind': job['kind'], 'cwd': job['cwd']})
+            durability.checkpoint(db, job, 'execute')
+        try:
+            output = execute(execution_job, stop, db, heartbeat)
+        except Exception as exc:
+            category = classify(exc)
+            finish(db, job, str(exc)[-16000:], '', hold=True, outcome_status='interrupted' if category == 'interrupted' else None)
+            with db:
+                trace(db, job['attempt_id'], 'execute', 'failed', {'category': category, 'error': str(exc)[-3000:]})
+            try:
+                workspaces.capture(db, job)
+            except Exception as artifact_error:
+                with db:
+                    trace(db, job['attempt_id'], 'artifact', 'failed', {'error': str(artifact_error)})
+            conclude(db, job, category, str(exc))
+            return
+        finish(db, job, None, output, hold=True)
+        with db:
+            trace(db, job['attempt_id'], 'execute', 'succeeded')
+    try:
+        workspaces.capture(db, job)
+    except Exception as exc:
+        conclude(db, job, 'artifact_failure', str(exc))
         return
-    finish(db, job, None, output, hold=True)
-    with db:
-        trace(db, job['attempt_id'], 'execute', 'succeeded')
     if stop.is_set():
-        # Preserve a completed side effect; do not blindly rerun it just to check it.
-        conclude(db, job, 'unreviewed' if payload.get('check') else 'execution_complete', accepted=not payload.get('check'))
+        request = durability.action(db, job['id'])
+        if request:
+            conclude(db, job, 'unreviewed')
+        else:
+            # Leave a persisted verification/finalization stage for the next worker.
+            with db:
+                db.execute("UPDATE jobs SET status='pending',due=?,updated=? WHERE id=?", (time.time(), time.time(), job['id']))
         return
     if payload.get('check'):
-        if budget_reason(db, job):
-            conclude(db, job, 'budget_exhausted')
+        if time.time() >= job['deadline']:
+            conclude(db, job, 'unreviewed', 'Wall-time budget exhausted before verification')
             return
         check_job = dict(job)
         check_payload = dict(payload, check_timeout=min(payload.get('check_timeout', 60), max(.01, job['deadline'] - time.time())))
@@ -180,5 +228,4 @@ def process(db, job, stop, heartbeat=None):
         else:
             conclude(db, job, result['category'], result['output'], accepted=result['verdict'] == 'accepted')
     else:
-        # Execution-only work is not silently awarded an acceptance evaluation.
         conclude(db, job, 'execution_complete', accepted=True)

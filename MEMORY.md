@@ -43,3 +43,7 @@ The first synthetic memory comparison had 12/12 accepted tasks in both condition
 ## Inspection and deletion
 
 Use `memory list`, `memory-events`, `contexts`, and `trace` to inspect what was stored and supplied. Forgetting clears the active lesson text/evidence and removes its attempt reference; prior contexts and backups retain their historical copies. Retention maintenance archives before pruning. This is a local evidence system, not a tamper-proof or complete-erasure system.
+
+## Reviewer feedback
+
+Record usefulness only for lessons actually retrieved for an attempt using `memory feedback`; inspect `memory report` for retrieval counts and feedback coverage. Judgments are evidence, not automatic causal attribution. A misleading judgment excludes the lesson until a fresh validation/approval or explicit feedback correction. Independent real-task comparisons are still needed to establish utility. Oversized claims should be rejected rather than silently losing their qualifiers.

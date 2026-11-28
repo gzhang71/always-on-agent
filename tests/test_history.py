@@ -18,7 +18,7 @@ class HistoryTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def add(self):
-        return enqueue(self.db, 'command', {'argv': ['true']}, self.tmp.name,
+        return enqueue(self.db, 'command', {'retry_policy': 'safe', 'argv': ['true']}, self.tmp.name,
                        acceptance='Output passes independent check')
 
     def test_retry_preserves_attempts_and_criteria(self):

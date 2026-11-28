@@ -1,0 +1,63 @@
+{
+  "repo": "..",
+  "base_ref": "b522458",
+  "protected_tests": [
+    "tests/test_worker.py",
+    "tests/test_history.py",
+    "tests/test_extensions.py",
+    "tests/test_lifecycle.py"
+  ],
+  "policy": "Five additional real API hardening tasks; same committed baseline and protected test suite as v1.",
+  "tasks": [
+    {
+      "id": "validate-trial-manifests",
+      "prompt": "Harden pilot.load_manifest. Reject malformed optional lessons (must be a list of objects with nonempty string text and evidence), empty/dot fixture file names, and empty/non-string check arguments with ValueError before execution. Preserve valid manifests. Preserve existing tests and unrelated API behavior. Add focused regressions; do not commit or push.",
+      "acceptance": "Malformed executable fixtures are rejected before rollout creation; valid development/heldout fixtures load.",
+      "check": [
+        "{python}",
+        "-c",
+        "import json,tempfile\nfrom pathlib import Path\nfrom always_on_agent.pilot import load_manifest\nvalid={'tasks':[{'id':'dev','split':'development','prompt':'fix','files':{'solution.py':'pass'},'check':['python3','-c','pass']},{'id':'held','split':'heldout','prompt':'fix','files':{'solution.py':'pass'},'check':['python3','-c','pass']}]}\nwith tempfile.TemporaryDirectory() as d:\n p=Path(d)/'manifest.json';p.write_text(json.dumps(valid));load_manifest(p)\n for change in ({'lessons':None},{'lessons':[{'text':'x'}]},{'files':{'':'pass'}},{'files':{'.':'pass'}},{'check':['']}):\n  bad=json.loads(json.dumps(valid));bad['tasks'][0].update(change);p.write_text(json.dumps(bad))\n  try: load_manifest(p)\n  except ValueError: pass\n  else: raise AssertionError(('Malformed fixture accepted',change))\nprint('manifest validation passed')"
+      ]
+    },
+    {
+      "id": "validate-enqueue-bounds",
+      "prompt": "Harden cli.enqueue public API numeric bounds before insertion. timeout must be finite positive; delay finite nonnegative; interval None or finite positive; retries a nonnegative integer (not bool). Invalid values must raise ValueError and not create jobs. CLI validation alone is insufficient. Preserve existing tests and unrelated API behavior. Add focused regressions; do not commit or push.",
+      "acceptance": "Invalid API budgets cannot silently create broken jobs; valid fractional timeouts still work.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect,enqueue\nwith tempfile.TemporaryDirectory() as d:\n db=connect(Path(d)/'db')\n for args in ({'timeout':0},{'timeout':-1},{'timeout':float('nan')},{'timeout':float('inf')},{'delay':-1},{'delay':float('inf')},{'interval':0},{'interval':float('nan')},{'retries':-1},{'retries':1.5},{'retries':True}):\n  try: enqueue(db,'command',{'argv':['true']},d,**args)\n  except ValueError: pass\n  else: raise AssertionError(('Invalid bounds accepted',args))\n assert db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0]==0\n enqueue(db,'command',{'argv':['true']},d,timeout=.1,delay=0,interval=None,retries=0)\n db.close()\nprint('enqueue validation passed')"
+      ]
+    },
+    {
+      "id": "reject-truncated-memory-claims",
+      "prompt": "Prevent silent truncation in memory.add: reject text/evidence longer than 4000 characters and a supplied reuse rationale longer than 2000 characters with ValueError before writing a candidate. Preserve the existing bounds and optional reuse=None compatibility. Preserve existing tests and unrelated API behavior. Add focused regressions; do not commit or push.",
+      "acceptance": "Oversized claims/evidence are rejected rather than changing their meaning through truncation.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect\nfrom always_on_agent import memory\nwith tempfile.TemporaryDirectory() as d:\n db=connect(Path(d)/'db')\n for text,evidence,extra in [('x'*4001,'e',{}),('t','e'*4001,{}),('t','e',{'reuse':'r'*2001})]:\n  try: memory.add(db,d,text,evidence,**extra)\n  except ValueError: pass\n  else: raise AssertionError('A claim was silently truncated')\n assert db.execute('SELECT COUNT(*) FROM lessons').fetchone()[0]==0\n ident=memory.add(db,d,'x'*4000,'e'*4000,reuse='r'*2000)\n assert db.execute('SELECT LENGTH(text) FROM lessons WHERE id=?',(ident,)).fetchone()[0]==4000\n db.close()\nprint('claim fidelity passed')"
+      ]
+    },
+    {
+      "id": "validate-benchmark-comparisons",
+      "prompt": "Harden benchmark.compare input validation. Reject empty result lists, duplicate fixture names, or missing required result fields using ValueError before computing rates. Preserve genuine matched memory-off/on reports and their comparisons. Preserve existing tests and unrelated API behavior. Add focused regressions; do not commit or push.",
+      "acceptance": "Malformed benchmark reports fail clearly; comparisons cannot silently double-weight duplicate cases.",
+      "check": [
+        "{python}",
+        "-c",
+        "import json,tempfile\nfrom pathlib import Path\nfrom always_on_agent.benchmark import compare\nwith tempfile.TemporaryDirectory() as d:\n a=Path(d)/'off.json';b=Path(d)/'on.json'\n def write(results):\n  for p,m in [(a,'off'),(b,'on')]: p.write_text(json.dumps({'suite':'unit','mode':'agent','model':'x','memory':m,'results':results,'metrics':{'execution_seconds':1,'input_tokens':1}}))\n write([{'name':'task','verdict':'accepted','execution_status':'succeeded'}]);assert compare(a,b)['acceptance_delta']==0\n for results in ([],[{'name':'task'}],[{'name':'task','verdict':'accepted','execution_status':'succeeded'}]*2):\n  write(results)\n  try: compare(a,b)\n  except ValueError: pass\n  else: raise AssertionError('Malformed comparison accepted')\nprint('comparison validation passed')"
+      ]
+    },
+    {
+      "id": "receipt-attempt-references",
+      "prompt": "Harden evaluation.receipt token field API: reject unknown token keyword fields and cost_usd values that are boolean, nonnumeric, negative or nonfinite with ValueError. Preserve valid integer token counts and zero measured cost. Do not accidentally coerce booleans into money. Preserve existing tests and unrelated API behavior. Add focused regressions; do not commit or push.",
+      "acceptance": "Invalid receipt fields cannot silently distort usage or measured cost.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect,enqueue,claim\nfrom always_on_agent.evaluation import receipt\nwith tempfile.TemporaryDirectory() as d:\n db=connect(Path(d)/'db');enqueue(db,'command',{'argv':['true']},d);ident=claim(db)['attempt_id']\n for kwargs in ({'cost_usd':True},{'cost_usd':'0.1'},{'cost_usd':-1},{'cost_usd':float('inf')},{'unknown_tokens':1}):\n  try: receipt(db,ident,'invalid',**kwargs)\n  except ValueError: pass\n  else: raise AssertionError(('Invalid receipt accepted',kwargs))\n assert db.execute('SELECT COUNT(*) FROM usage').fetchone()[0]==0\n receipt(db,ident,'valid',cost_usd=0,input_tokens=0,output_tokens=1)\n db.close()\nprint('receipt field validation passed')"
+      ]
+    }
+  ]
+}

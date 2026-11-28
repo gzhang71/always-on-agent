@@ -1,0 +1,63 @@
+{
+  "repo": "..",
+  "base_ref": "b522458",
+  "protected_tests": [
+    "tests/test_worker.py",
+    "tests/test_history.py",
+    "tests/test_extensions.py",
+    "tests/test_lifecycle.py"
+  ],
+  "policy": "Five initial real fixes against the committed agent baseline, with fixed independent acceptance commands. Not an unseen production benchmark.",
+  "tasks": [
+    {
+      "id": "unique-billing-receipts",
+      "prompt": "Fix evaluation.receipt so the same measured cost receipt cannot be recorded twice for an attempt and source. Reject a duplicate with ValueError. Preserve multiple token-only codex-json receipts and distinct billing sources. Preserve existing tests and API behavior outside this change. Add focused regression tests. Run the relevant checks. Do not commit or push.",
+      "acceptance": "Duplicate billing source on one attempt is rejected without double counting; token-only and distinct-source receipts remain valid.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect,enqueue,claim\nfrom always_on_agent.evaluation import receipt\nwith tempfile.TemporaryDirectory() as d:\n db=connect(Path(d)/'db')\n enqueue(db,'command',{'argv':['true']},d)\n a=claim(db)['attempt_id']\n receipt(db,a,'invoice-1',cost_usd=.2)\n try: receipt(db,a,'invoice-1',cost_usd=.2)\n except ValueError: pass\n else: raise AssertionError('Duplicate billing receipt accepted')\n receipt(db,a,'invoice-2',cost_usd=.3)\n receipt(db,a,'codex-json',input_tokens=1,output_tokens=1)\n receipt(db,a,'codex-json',input_tokens=1,output_tokens=1)\n assert abs(db.execute('SELECT SUM(cost_usd) FROM usage').fetchone()[0]-.5)<1e-9\n assert db.execute('SELECT COUNT(*) FROM usage WHERE cost_usd IS NULL').fetchone()[0]==2\n db.close()\nprint('independent receipt oracle passed')"
+      ]
+    },
+    {
+      "id": "failed-backup-cleanup",
+      "prompt": "Fix operations.backup: if db.backup raises, remove only the newly created partial destination, close its connection and propagate the error. Never clobber an existing destination or leave a misleading empty backup. Preserve existing tests and API behavior outside this change. Add focused regression tests. Run the relevant checks. Do not commit or push.",
+      "acceptance": "A failed backup leaves no partial destination and does not alter an existing backup.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.operations import backup\nclass Broken:\n def backup(self,target): raise RuntimeError('injected backup failure')\nwith tempfile.TemporaryDirectory() as d:\n dest=Path(d)/'backup.db'\n try: backup(Broken(),dest)\n except RuntimeError: pass\n else: raise AssertionError('backup failure swallowed')\n assert not dest.exists(),'Partial backup leaked'\n dest.write_bytes(b'existing')\n try: backup(Broken(),dest)\n except ValueError: pass\n else: raise AssertionError('Existing destination accepted')\n assert dest.read_bytes()==b'existing'\nprint('independent backup oracle passed')"
+      ]
+    },
+    {
+      "id": "serialized-memory-budget",
+      "prompt": "Fix memory.retrieve so the JSON-serialized returned lesson list, including brackets and separators, stays within its character budget when budget >= 2. Preserve relevance, eligibility and limits. Add boundary regression coverage. Preserve existing tests and API behavior outside this change. Add focused regression tests. Run the relevant checks. Do not commit or push.",
+      "acceptance": "Serialized lesson selection respects the declared budget including container overhead and still returns relevant items.",
+      "check": [
+        "{python}",
+        "-c",
+        "import json,tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect\nfrom always_on_agent import memory\nwith tempfile.TemporaryDirectory() as d:\n db=connect(Path(d)/'db')\n for i in range(3):\n  ident=memory.add(db,d,'Retry requests safely '+str(i),'verified reference')\n  memory.change(db,ident,'approve','reviewer')\n all_items=memory.retrieve(db,d,'retry requests',budget=10000)\n assert len(all_items)==3\n budget=len(json.dumps(all_items[:2]))-1\n items=memory.retrieve(db,d,'retry requests',budget=budget)\n assert items and len(json.dumps(items))<=budget,'Serialized result exceeds budget'\n assert len(memory.retrieve(db,d,'retry requests',limit=1,budget=10000))==1\n db.close()\nprint('independent memory-budget oracle passed')"
+      ]
+    },
+    {
+      "id": "pilot-report-validation",
+      "prompt": "Harden pilot.decide: a task id must belong to exactly one split, and usage_known must be a real boolean. Malformed cases must yield eligible=False rather than raising or being treated as valid improvement evidence. Preserve legitimate matched evaluation behavior. Preserve existing tests and API behavior outside this change. Add focused regression tests. Run the relevant checks. Do not commit or push.",
+      "acceptance": "Malformed coverage and split identities cannot qualify a harness for adoption; a legitimate efficiency gain still qualifies.",
+      "check": [
+        "{python}",
+        "-c",
+        "from always_on_agent.pilot import decide\ncases=[dict(task=s,split=s,variant=v,verdict='accepted',reported_tokens=(100 if v=='baseline' else 50),usage_known=True) for s in ('development','heldout') for v in ('baseline','candidate')]\nassert decide(cases)['eligible']\nsame=[dict(c,task='same') for c in cases]\nassert not decide(same)['eligible'],'One task reused across splits'\nnonbool=[dict(c,usage_known='yes') for c in cases]\nassert not decide(nonbool)['eligible'],'Nonboolean usage coverage accepted'\nprint('independent pilot oracle passed')"
+      ]
+    },
+    {
+      "id": "queue-and-history-indexes",
+      "prompt": "Add additive SQLite indexes for due-job claiming, latest job-attempt lookup, and latest attempt-evaluation lookup. Preserve schema migration and data. Verify relevant queries use index searches rather than full table scans. Preserve existing tests and API behavior outside this change. Add focused regression tests. Run the relevant checks. Do not commit or push.",
+      "acceptance": "Queue and history lookups use appropriate indexes after an additive migration without losing jobs.",
+      "check": [
+        "{python}",
+        "-c",
+        "import tempfile\nfrom pathlib import Path\nfrom always_on_agent.cli import connect,enqueue\nwith tempfile.TemporaryDirectory() as d:\n path=Path(d)/'db';db=connect(path)\n enqueue(db,'command',{'argv':['true']},d)\n queries=[\"SELECT * FROM jobs WHERE status='pending' AND due<=0 ORDER BY due,id LIMIT 1\",\"SELECT MAX(id) FROM attempts WHERE job_id=1\",\"SELECT MAX(id) FROM evaluations WHERE attempt_id=1\"]\n for q in queries:\n  plan=' '.join(r[3] for r in db.execute('EXPLAIN QUERY PLAN '+q)).upper()\n  assert 'INDEX' in plan and 'TEMP B-TREE' not in plan,(q,plan)\n db.close();db=connect(path)\n assert db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0]==1\n db.close()\nprint('independent query-plan oracle passed')"
+      ]
+    }
+  ]
+}

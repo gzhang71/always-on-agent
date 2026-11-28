@@ -20,7 +20,7 @@ class WorkerTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def add(self, **kwargs):
-        return enqueue(self.db, 'command', {'argv': [sys.executable, '-c', 'print("hello")']}, self.tmp.name, **kwargs)
+        return enqueue(self.db, 'command', {'retry_policy': 'safe', 'argv': [sys.executable, '-c', 'print("hello")']}, self.tmp.name, **kwargs)
 
     def test_persistence_and_exclusive_claim(self):
         self.add()
@@ -63,7 +63,7 @@ class WorkerTests(unittest.TestCase):
     def test_timeout(self):
         self.add(timeout=0.1)
         job = claim(self.db)
-        job['payload'] = json.dumps({'argv': [sys.executable, '-c', 'import time; time.sleep(10)']})
+        job['payload'] = json.dumps({'retry_policy': 'safe', 'argv': [sys.executable, '-c', 'import time; time.sleep(10)']})
         with self.assertRaises(TimeoutError):
             execute(job, threading.Event())
 

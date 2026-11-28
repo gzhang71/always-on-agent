@@ -89,16 +89,18 @@ def file_fingerprints(scope, dependencies):
     return fingerprints
 
 
-def fresh(lesson):
+def fresh(lesson, validation_scope=None):
     if lesson['dependencies']:
         try:
-            return file_fingerprints(lesson['scope'], json.loads(lesson['dependencies'])) == json.loads(lesson['fingerprints'])
+            return file_fingerprints(validation_scope or lesson['scope'], json.loads(lesson['dependencies'])) == json.loads(lesson['fingerprints'])
         except (OSError, ValueError):
             return False
-    return lesson['revision'] == revision(lesson['scope'])
+    return lesson['revision'] == revision(validation_scope or lesson['scope'])
 
 
 def revalidate(db, lesson_id, actor, evidence, days=30):
+    if len(evidence)>4000:
+        raise ValueError('Evidence cannot exceed 4000 characters')
     if not actor.strip() or not evidence.strip() or not 0 < days <= 3650:
         raise ValueError('Actor, fresh evidence, and a valid TTL required')
     with db:
@@ -117,6 +119,10 @@ def revalidate(db, lesson_id, actor, evidence, days=30):
 def add(db, scope, text, evidence, source_attempt=None, days=30, dependencies=None, reuse=None):
     if not text.strip() or not evidence.strip() or not 0 < days <= 3650:
         raise ValueError('Text, evidence, and a TTL of 0–3650 days are required')
+    if len(text) > 4000 or len(evidence) > 4000:
+        raise ValueError('Text and evidence cannot exceed 4000 characters')
+    if reuse is not None and len(reuse) > 2000:
+        raise ValueError('Reuse rationale cannot exceed 2000 characters')
     if source_attempt is not None and db.execute('SELECT 1 FROM attempts WHERE id=?', (source_attempt,)).fetchone() is None:
         raise ValueError('Source attempt does not exist')
     scope = str(Path(scope).resolve())
@@ -128,11 +134,12 @@ def add(db, scope, text, evidence, source_attempt=None, days=30, dependencies=No
     now = time.time()
     with db:
         cursor = db.execute('''INSERT INTO lessons(scope,text,evidence,source_attempt,created,expires,revision,dependencies,fingerprints,reuse)
-            VALUES(?,?,?,?,?,?,?,?,?,?)''', (scope, redact(text[:4000]), redact(evidence[:4000]), source_attempt, now, now + days * 86400, revision(scope),
-            json.dumps(dependencies) if dependencies is not None else None, json.dumps(fingerprints) if fingerprints is not None else None, redact(reuse[:2000]) if reuse else None))
+            VALUES(?,?,?,?,?,?,?,?,?,?)''', (scope, redact(text), redact(evidence), source_attempt, now, now + days * 86400, revision(scope),
+            json.dumps(dependencies) if dependencies is not None else None, json.dumps(fingerprints) if fingerprints is not None else None, redact(reuse) if reuse else None))
         db.execute('INSERT INTO memory_events(lesson_id,created,action,actor) VALUES(?,?,?,?)',
                    (cursor.lastrowid, now, 'candidate', 'user'))
     return cursor.lastrowid
+
 
 
 def change(db, lesson_id, action, actor):
@@ -160,18 +167,21 @@ def change(db, lesson_id, action, actor):
                    (lesson_id, time.time(), action, actor))
 
 
-def retrieve(db, scope, query, limit=5, budget=6000):
+def retrieve(db, scope, query, limit=5, budget=6000, validation_scope=None):
     scope = str(Path(scope).resolve())
     if limit <= 0 or budget <= 0:
         return []
     rows = db.execute("SELECT * FROM lessons WHERE scope=? AND status='approved' AND expires>?", (scope, time.time())).fetchall()
-    current = revision(scope) if any(not row['dependencies'] for row in rows) else None
+    current = revision(validation_scope or scope) if any(not row['dependencies'] for row in rows) else None
     stopwords = {'the', 'and', 'for', 'with', 'this', 'that', 'from', 'into', 'should', 'must', 'return', 'task', 'fix', 'code'}
     words = set(re.findall(r'\w{3,}', query.lower())) - stopwords
     candidates = []
     for row in rows:
+        from .feedback import misleading
+        if misleading(db, row['id']):
+            continue
         if row['dependencies']:
-            eligible = fresh(row)
+            eligible = fresh(row, validation_scope)
         else:
             eligible = row['revision'] == current
         if not eligible:
@@ -185,15 +195,16 @@ def retrieve(db, scope, query, limit=5, budget=6000):
             candidates.append((score, dict(row)))
     candidates.sort(key=lambda pair: (-pair[0], -pair[1]['created'], pair[1]['id']))
     chosen = []
+    serialized_size = 2  # Opening and closing brackets in json.dumps(chosen).
     for _, row in candidates[:limit]:
         item = {key: row[key] for key in ('id', 'text', 'evidence', 'created', 'expires', 'revision', 'dependencies')}
         if row['dependencies']:
             item['dependencies'] = json.loads(row['dependencies'])
             item['fingerprints'] = json.loads(row['fingerprints'])
-        size = len(json.dumps(item))
-        if size <= budget:
+        size = len(json.dumps(item)) + (2 if chosen else 0)
+        if serialized_size + size <= budget:
             chosen.append(item)
-            budget -= size
+            serialized_size += size
     return chosen
 
 
@@ -205,7 +216,7 @@ def context(db, job):
     feedback = payload.get('_feedback', '')
     query = payload['prompt'] + '\n' + feedback
     trigger = 'after_failure' if feedback else 'task_start'
-    lessons = [] if payload.get('no_memory') else retrieve(db, job['cwd'], query, limit=config['memory_limit'], budget=config['memory_budget'])
+    lessons = [] if payload.get('no_memory') else retrieve(db, payload.get('_source_scope', job['cwd']), query, limit=config['memory_limit'], budget=config['memory_budget'], validation_scope=job['cwd'])
     with db:
         trace(db, job['attempt_id'], 'memory', 'read', {'trigger': trigger, 'lesson_ids': [x['id'] for x in lessons],
               'disabled': bool(payload.get('no_memory')), 'query_digest': hashlib.sha256(query.encode()).hexdigest(),

@@ -1,0 +1,113 @@
+diff --git a/always_on_agent/benchmark.py b/always_on_agent/benchmark.py
+index 828cd3e..e71ee68 100644
+--- a/always_on_agent/benchmark.py
++++ b/always_on_agent/benchmark.py
+@@ -90,10 +90,26 @@ def compare(without_memory, with_memory):
+         path = Path(path).expanduser()
+         return json.loads((path / 'report.json' if path.is_dir() else path).read_text())
+     before, after = read(without_memory), read(with_memory)
++
++    def validate_results(report):
++        results = report.get('results')
++        if not results:
++            raise ValueError('Benchmark reports must contain at least one result')
++        names = []
++        for result in results:
++            if not isinstance(result, dict) or 'name' not in result or 'verdict' not in result:
++                raise ValueError('Each benchmark result must contain name and verdict fields')
++            if result['name'] in names:
++                raise ValueError('Benchmark reports must not contain duplicate fixture names')
++            names.append(result['name'])
++        return names
++
++    before_names = validate_results(before)
++    after_names = validate_results(after)
+     if (before['suite'] != after['suite'] or before['mode'] != 'agent' or after['mode'] != 'agent'
+             or before['memory'] != 'off' or after['memory'] != 'on'
+             or before.get('model') != after.get('model')
+-            or [x['name'] for x in before['results']] != [x['name'] for x in after['results']]):
++            or before_names != after_names):
+         raise ValueError('Compare matched agent runs with identical suite, model, and tasks, ordered memory off then on')
+     def rate(report):
+         return sum(x['verdict'] == 'accepted' for x in report['results']) / len(report['results'])
+diff --git a/tests/test_benchmark.py b/tests/test_benchmark.py
+new file mode 100644
+index 0000000..039515d
+--- /dev/null
++++ b/tests/test_benchmark.py
+@@ -0,0 +1,75 @@
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++from always_on_agent.benchmark import compare
++
++
++class BenchmarkComparisonTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.root = Path(self.tmp.name)
++
++    def tearDown(self):
++        self.tmp.cleanup()
++
++    def report(self, memory, results):
++        return {
++            'suite': 'synthetic-python-v1',
++            'mode': 'agent',
++            'memory': memory,
++            'model': 'test-model',
++            'results': results,
++            'metrics': {
++                'execution_seconds': 1.5 if memory == 'off' else 1.0,
++                'input_tokens': 100 if memory == 'off' else 80,
++            },
++        }
++
++    def write_pair(self, before_results, after_results):
++        before = self.root / 'before.json'
++        after = self.root / 'after.json'
++        before.write_text(json.dumps(self.report('off', before_results)))
++        after.write_text(json.dumps(self.report('on', after_results)))
++        return before, after
++
++    def test_compare_preserves_matched_memory_reports(self):
++        before, after = self.write_pair(
++            [{'name': 'dedupe', 'verdict': 'rejected'}, {'name': 'chunks', 'verdict': 'accepted'}],
++            [{'name': 'dedupe', 'verdict': 'accepted'}, {'name': 'chunks', 'verdict': 'accepted'}],
++        )
++
++        result = compare(before, after)
++
++        self.assertEqual(result['tasks'], 2)
++        self.assertEqual(result['acceptance_without_memory'], 0.5)
++        self.assertEqual(result['acceptance_with_memory'], 1.0)
++        self.assertEqual(result['acceptance_delta'], 0.5)
++        self.assertEqual(result['execution_seconds_without_memory'], 1.5)
++        self.assertEqual(result['execution_seconds_with_memory'], 1.0)
++        self.assertEqual(result['input_tokens_without_memory'], 100)
++        self.assertEqual(result['input_tokens_with_memory'], 80)
++
++    def test_compare_rejects_empty_results(self):
++        before, after = self.write_pair([], [])
++        with self.assertRaises(ValueError):
++            compare(before, after)
++
++    def test_compare_rejects_duplicate_fixture_names(self):
++        duplicated = [{'name': 'dedupe', 'verdict': 'accepted'},
++                      {'name': 'dedupe', 'verdict': 'rejected'}]
++        before, after = self.write_pair(duplicated, duplicated)
++        with self.assertRaises(ValueError):
++            compare(before, after)
++
++    def test_compare_rejects_missing_required_result_fields(self):
++        for malformed in ({'verdict': 'accepted'}, {'name': 'dedupe'}):
++            with self.subTest(malformed=malformed):
++                before, after = self.write_pair([malformed], [malformed])
++                with self.assertRaises(ValueError):
++                    compare(before, after)
++
++
++if __name__ == '__main__':
++    unittest.main()

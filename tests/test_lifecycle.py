@@ -39,7 +39,7 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tok
         self.tmp.cleanup()
 
     def task(self, **options):
-        payload = {'prompt': 'Write the correct result', 'repairs': 1,
+        payload = {'isolate': False, 'prompt': 'Write the correct result', 'repairs': 1,
                    'check': [sys.executable, '-c', "from pathlib import Path; assert Path('result.txt').read_text()=='correct'"]}
         payload.update(options)
         ident = enqueue(self.db, 'codex', payload, self.root, retries=0, timeout=3)
@@ -68,7 +68,8 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tok
         lifecycle.process(self.db, job, threading.Event())
         self.assertEqual(history(self.db, ident)[0]['verdict'], 'inconclusive')
         self.assertIsNone(claim(self.db))
-        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'checker_failure')
+        self.assertEqual(self.db.execute('SELECT status FROM jobs').fetchone()[0], 'needs_review')
+        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'active')
 
     def test_repair_cap_stops_repeated_rejection(self):
         ident = self.task(check=[sys.executable, '-c', 'raise SystemExit(1)'])
@@ -93,7 +94,7 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tok
         lifecycle.process(self.db, claim(self.db), threading.Event())
         self.assertIsNone(claim(self.db))
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM contexts').fetchone()[0], 1)
-        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'budget_exhausted')
+        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'task_result')
 
     def test_versions_are_pinned_and_permissions_not_editable(self):
         old_job = self.task()
@@ -131,7 +132,7 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tok
         self.task(max_tokens=100, repairs=2)
         lifecycle.process(self.db, claim(self.db), threading.Event())
         self.assertIsNone(claim(self.db))
-        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'budget_exhausted')
+        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'task_result')
         detail = json.loads(self.db.execute("SELECT detail FROM traces WHERE phase='finish'").fetchone()[0])
         self.assertEqual(detail['budget_limit'], 'usage_unavailable')
 
@@ -143,7 +144,8 @@ print(json.dumps({'type':'turn.completed','usage':{'input_tokens':10,'output_tok
         lifecycle.process(self.db, claim(self.db), threading.Event())
         self.assertEqual(history(self.db, ident)[0]['verdict'], 'inconclusive')
         self.assertEqual(self.db.execute('SELECT repairs FROM cycles').fetchone()[0], 0)
-        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'checker_failure')
+        self.assertEqual(self.db.execute('SELECT status FROM jobs').fetchone()[0], 'needs_review')
+        self.assertEqual(self.db.execute('SELECT status FROM cycles').fetchone()[0], 'active')
 
     def test_pruning_preserves_active_cycle_budget_evidence(self):
         from always_on_agent.operations import prune

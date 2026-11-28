@@ -1,0 +1,66 @@
+{
+  "date": "2026-11-28",
+  "results": [
+    {
+      "batch": "v1",
+      "task": "unique-billing-receipts",
+      "passed": true,
+      "output": "independent receipt oracle passed"
+    },
+    {
+      "batch": "v1",
+      "task": "failed-backup-cleanup",
+      "passed": true,
+      "output": "independent backup oracle passed"
+    },
+    {
+      "batch": "v1",
+      "task": "serialized-memory-budget",
+      "passed": true,
+      "output": "independent memory-budget oracle passed"
+    },
+    {
+      "batch": "v1",
+      "task": "pilot-report-validation",
+      "passed": true,
+      "output": "independent pilot oracle passed"
+    },
+    {
+      "batch": "v1",
+      "task": "queue-and-history-indexes",
+      "passed": true,
+      "output": "independent query-plan oracle passed"
+    },
+    {
+      "batch": "v2",
+      "task": "validate-trial-manifests",
+      "passed": true,
+      "output": "manifest validation passed"
+    },
+    {
+      "batch": "v2",
+      "task": "validate-enqueue-bounds",
+      "passed": true,
+      "output": "enqueue validation passed"
+    },
+    {
+      "batch": "v2",
+      "task": "reject-truncated-memory-claims",
+      "passed": true,
+      "output": "claim fidelity passed"
+    },
+    {
+      "batch": "v2",
+      "task": "validate-benchmark-comparisons",
+      "passed": true,
+      "output": "comparison validation passed"
+    },
+    {
+      "batch": "v2",
+      "task": "receipt-attempt-references",
+      "passed": true,
+      "output": "receipt field validation passed"
+    }
+  ],
+  "limits": "Checks executed locally against integrated code. Does not reclassify provider-limited model executions as autonomous successes."
+}

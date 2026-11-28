@@ -13,5 +13,12 @@
     "status": "running; completion not yet verified"
   },
   "stop_monitor_soak_command": "launchctl remove local.always-on-agent.monitor-soak",
-  "limits": "This is a dated launch record. Inspect live status/report files before relying on current state. Sleep can invalidate uptime targets."
+  "limits": "This is a dated launch record. Inspect live status/report files before relying on current state. Sleep can invalidate uptime targets.",
+  "latest_observation": {
+    "date": "2026-11-28",
+    "monitor_soak": "completed; controlled report passed",
+    "report": "reports/monitor-24h.json",
+    "service": "running dedicated work and monitor lanes",
+    "seven_day_target": "not met; heartbeat gaps remain"
+  }
 }

@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-28",
+  "command_job": 6,
+  "http_job": 7,
+  "submission_deduplicated": true,
+  "operation_key_present": true,
+  "command_accepted": true,
+  "monitor_completed": true,
+  "lanes": [
+    "monitor",
+    "work"
+  ],
+  "runtime_backup": ".agent/backups/pre-durable-stages-1795897857698406000.sqlite3",
+  "limits": "Bounded deployment smoke check, not a new uptime or production-effectiveness result."
+}

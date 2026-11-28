@@ -7,6 +7,8 @@ import sys
 import threading
 import time
 
+from capture import HeadTail, Receipts
+
 
 def main():
     stop = threading.Event()
@@ -22,27 +24,33 @@ def main():
             stop.set()
 
     threading.Thread(target=watch_parent, daemon=True).start()
+    environment = dict(os.environ)
+    receipt_path = environment.pop('ALWAYS_ON_AGENT_USAGE_PATH', None)
+    receipts = Receipts(receipt_path) if receipt_path else None
+    log = HeadTail()
     try:
         process = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   start_new_session=True)
+                                   start_new_session=True, env=environment)
     except OSError as exc:
         print(str(exc), file=sys.stderr)
+        if receipts:
+            receipts.close()
         return 127
 
     def copy_output():
-        # Bound spool growth: retain the first 8 MB; continue draining the pipe.
-        remaining = 8 * 1024 * 1024
-        while data := process.stdout.read(8192):
-            if remaining:
-                chunk = data[:remaining]
-                try:
-                    sys.stdout.buffer.write(chunk)
-                    sys.stdout.buffer.flush()
-                except BrokenPipeError:
-                    stop.set()
-                    return
-                remaining -= len(chunk)
+        try:
+            while data := process.stdout.read(8192):
+                log.feed(data)
+                if receipts:
+                    receipts.feed(data)
+        finally:
+            if receipts:
+                receipts.close()
+            try:
+                log.write(sys.stdout.buffer)
+            except BrokenPipeError:
+                stop.set()
 
     copier = threading.Thread(target=copy_output, daemon=True)
     copier.start()
@@ -63,7 +71,7 @@ def main():
         with contextlib.suppress(ProcessLookupError):
             os.killpg(process.pid, signal.SIGKILL)
         process.wait()
-        copier.join(timeout=1)
+        copier.join(timeout=2)
     return process.returncode if process.returncode >= 0 else 128 - process.returncode
 
 

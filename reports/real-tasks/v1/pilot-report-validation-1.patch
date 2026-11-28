@@ -1,0 +1,70 @@
+diff --git a/always_on_agent/pilot.py b/always_on_agent/pilot.py
+index 2539885..c4f4714 100644
+--- a/always_on_agent/pilot.py
++++ b/always_on_agent/pilot.py
+@@ -11,7 +11,12 @@ from . import harness, lifecycle
+ 
+ 
+ def decide(cases):
+-    if not isinstance(cases, list) or any(not isinstance(c, dict) or c.get('split') not in ('development', 'heldout') or c.get('variant') not in ('baseline', 'candidate') or not isinstance(c.get('task'), str) or c.get('verdict') not in ('accepted', 'rejected', 'inconclusive', None) or type(c.get('reported_tokens')) is not int or c['reported_tokens'] < 0 for c in cases):
++    if not isinstance(cases, list) or any(not isinstance(c, dict) or c.get('split') not in ('development', 'heldout') or c.get('variant') not in ('baseline', 'candidate') or not isinstance(c.get('task'), str) or c.get('verdict') not in ('accepted', 'rejected', 'inconclusive', None) or type(c.get('reported_tokens')) is not int or c['reported_tokens'] < 0 or type(c.get('usage_known')) is not bool for c in cases):
++        return {'eligible': False, 'reason': 'Malformed evaluation cases'}
++    task_splits = {}
++    for case in cases:
++        task_splits.setdefault(case['task'], set()).add(case['split'])
++    if any(len(splits) != 1 for splits in task_splits.values()):
+         return {'eligible': False, 'reason': 'Malformed evaluation cases'}
+     if not cases or any(case.get('verdict') == 'inconclusive' or case.get('verdict') is None and case.get('execution_status') != 'failed' for case in cases):
+         return {'eligible': False, 'reason': 'Incomplete or inconclusive evaluation'}
+diff --git a/tests/test_pilot.py b/tests/test_pilot.py
+new file mode 100644
+index 0000000..5eb706b
+--- /dev/null
++++ b/tests/test_pilot.py
+@@ -0,0 +1,46 @@
++import unittest
++
++from always_on_agent.pilot import decide
++
++
++class PilotDecisionValidationTests(unittest.TestCase):
++    def cases(self):
++        cases = []
++        for task, split in (('dev-task', 'development'), ('heldout-task', 'heldout')):
++            for variant in ('baseline', 'candidate'):
++                cases.append({'task': task, 'split': split, 'variant': variant,
++                              'verdict': 'accepted', 'reported_tokens': 100,
++                              'usage_known': True})
++        cases[2]['verdict'] = 'rejected'
++        return cases
++
++    def test_task_cannot_belong_to_multiple_splits(self):
++        cases = self.cases()
++        cases[2]['task'] = cases[0]['task']
++        cases[3]['task'] = cases[0]['task']
++
++        result = decide(cases)
++
++        self.assertFalse(result['eligible'])
++        self.assertEqual(result['reason'], 'Malformed evaluation cases')
++
++    def test_usage_known_must_be_boolean(self):
++        for malformed in (1, 0, 'true', None):
++            with self.subTest(usage_known=malformed):
++                cases = self.cases()
++                cases[0]['usage_known'] = malformed
++
++                result = decide(cases)
++
++                self.assertFalse(result['eligible'])
++                self.assertEqual(result['reason'], 'Malformed evaluation cases')
++
++    def test_legitimate_matched_quality_improvement_remains_eligible(self):
++        result = decide(self.cases())
++
++        self.assertTrue(result['eligible'])
++        self.assertEqual(result['scores']['heldout'], {'baseline': 0, 'candidate': 1})
++
++
++if __name__ == '__main__':
++    unittest.main()

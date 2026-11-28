@@ -25,20 +25,20 @@ Failure categories have distinct behavior:
 | --- | --- |
 | Infrastructure / execution failure / execution timeout | Bounded execution retries with backoff; no instruction to rewrite the checker. |
 | Checker rejection | Optional bounded coding repair with fixed acceptance criteria. |
-| Checker launch error, unexpected exit code, or timeout | Inconclusive verification; stop and inspect the checker. |
+| Checker launch error, unexpected exit code, or timeout | Inconclusive verification and `needs_review`; an acknowledged retry can rerun verification without repeating execution. |
 | Interrupted verification | Preserve execution evidence and finish unreviewed/inconclusive rather than rerunning a completed side effect solely to check it. |
-| Interrupted execution or worker crash | Requeue under the original cycle deadline; delivery remains at least once. |
+| Interrupted execution or worker crash | Resume the recorded stage; repeat uncertain execution only when declared safe, otherwise require review. |
 | Exhausted wall-time or token budget | Stop starting more work for that cycle. |
 
 The declared `--check-reject-code` defaults to 1. A checker must reserve that code for a definitive result rejection; other failures must use another nonzero code. The worker cannot distinguish an assertion failure from a broken import if both return 1. Choose a trusted checker with an explicit exit-code contract.
 
 `--task-timeout` starts when a cycle is first claimed and includes retry backoff, preparation, execution and verification. It persists across restarts. Per-command timeouts are capped by the remaining task deadline. Process cleanup and database bookkeeping can add small shutdown overhead. Recurring work starts a fresh cycle after a completed cycle.
 
-`--max-tokens` counts reported input plus output tokens across the cycle. The opaque CLI exposes these receipts at execution completion: the limit prevents further calls after a receipt crosses it; it is **not** a hard mid-generation token cap. If a completed coding execution emits no usable receipt, a budgeted cycle stops rather than assuming zero usage. Billing cost is not inferred.
+`--max-tokens` counts reported input plus output tokens across the cycle. The opaque CLI exposes these receipts at execution completion: the limit prevents further calls after a receipt crosses it; it is **not** a hard mid-generation token cap. If a completed coding execution emits no usable receipt, the cycle cannot start more model work rather than assuming zero usage. Local verification may still run within the original wall-time budget. Billing cost is not inferred.
 
 ## Structured traces
 
-Attempt specifications, immutable harness versions/digests, phase changes, failure classifications, memory decisions, verification results and selected Codex tool/model events are retained. Tool events are parsed after the CLI execution completes and include bounded command/output metadata, not private reasoning. Large outputs remain subject to the runner's spool cap; events beyond it may be unavailable.
+Attempt specifications, immutable harness versions/digests, phase changes, failure classifications, memory decisions, verification results and selected Codex tool/model events are retained. Tool events are parsed after the CLI execution completes and include bounded command/output metadata, not private reasoning. Diagnostics use bounded head/tail storage; usage receipts are captured independently, with incomplete receipt coverage explicitly recorded.
 
 Traces participate in archive-before-pruning retention. Attempts belonging to an active cycle are retained to preserve budgets and recovery evidence.
 
@@ -84,3 +84,5 @@ Adoption verifies the report's candidate and runtime-engine digests and recomput
 ## Initial measured pilot
 
 The first pilot completed eight real Codex rollouts: four fixtures under both baseline and candidate. Both versions passed all four. Baseline reported 418,186 input-plus-output tokens; the candidate reported 442,778. The candidate was not adopted. These were small synthetic fixtures already used in earlier experiments, so the held-out labels apply only to this local comparison, not to previously unseen production tasks. The initial run preceded runtime-engine binding and is retained as observation-only evidence. See [the report](reports/harness-pilot-v1.json).
+
+See [OPERATIONS.md](OPERATIONS.md) for default worktree isolation, durable checkpoints, safe replay declarations and operator controls.

@@ -5,6 +5,7 @@ import contextlib
 import fcntl
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import signal
@@ -16,7 +17,7 @@ import threading
 import time
 import urllib.request
 
-from . import memory, evaluation, harness, lifecycle
+from . import memory, evaluation, harness, lifecycle, durability, workspaces, feedback
 
 LOG = logging.getLogger("agent")
 
@@ -41,9 +42,11 @@ def connect(path):
             if 'acceptance' not in {row[1] for row in db.execute('PRAGMA table_info(jobs)')}:
                 raise
     db.executescript("""
+        CREATE INDEX IF NOT EXISTS jobs_due_claim ON jobs(status,due,id);
         CREATE TABLE IF NOT EXISTS attempts (
             id INTEGER PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id),
             started REAL NOT NULL, acceptance TEXT);
+        CREATE INDEX IF NOT EXISTS attempts_job_latest ON attempts(job_id,id);
         CREATE TABLE IF NOT EXISTS outcomes (
             attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id),
             finished REAL NOT NULL, status TEXT NOT NULL,
@@ -53,6 +56,7 @@ def connect(path):
             created REAL NOT NULL, verdict TEXT NOT NULL, reviewer TEXT NOT NULL,
             evidence TEXT NOT NULL, notes TEXT NOT NULL,
             intervention_minutes REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS evaluations_attempt_latest ON evaluations(attempt_id,id);
     """)
     for table in ('attempts', 'outcomes', 'evaluations'):
         for operation in ('UPDATE', 'DELETE'):
@@ -62,48 +66,92 @@ def connect(path):
     evaluation.schema(db)
     harness.schema(db)
     lifecycle.schema(db)
+    durability.schema(db)
+    workspaces.schema(db)
+    feedback.schema(db)
     db.execute('PRAGMA foreign_keys=ON')
     path.chmod(0o600)
     return db
 
 
-def enqueue(db, kind, payload, cwd, delay=0, interval=None, timeout=300, retries=2, acceptance=None):
+def enqueue(db, kind, payload, cwd, delay=0, interval=None, timeout=300, retries=2, acceptance=None, key=None):
+    def finite_number(value, *, positive):
+        try:
+            return isinstance(value,(int,float)) and not isinstance(value, bool) and math.isfinite(value) and (value > 0 if positive else value >= 0)
+        except (TypeError, ValueError, OverflowError):
+            return False
+
+    if not finite_number(timeout, positive=True):
+        raise ValueError('timeout must be finite and positive')
+    if not finite_number(delay, positive=False):
+        raise ValueError('delay must be finite and nonnegative')
+    if interval is not None and not finite_number(interval, positive=True):
+        raise ValueError('interval must be None or finite and positive')
+    if type(retries) is not int or retries < 0:
+        raise ValueError('retries must be a nonnegative integer')
+
     now = time.time()
-    payload = dict(payload)
+    payload = json.loads(json.dumps(payload))
     scope = str(Path(cwd).resolve())
+    digest = durability.fingerprint(kind, payload, scope, delay, interval, timeout, retries, acceptance)
+    existing = durability.duplicate(db, key, digest)
+    if existing is not None:
+        return existing
+    timeout,delay=float(timeout),float(delay)
+    interval=float(interval) if interval is not None else None
+    payload.setdefault('retry_policy', 'safe' if kind == 'http' else 'never')
+    if payload['retry_policy'] not in ('safe', 'never'):
+        raise ValueError('Retry policy must be safe or never')
+    if kind == 'codex':
+        payload.setdefault('isolate', True)
+        if payload['isolate']:
+            workspaces.pin(payload, scope)
     payload.setdefault('harness_id', harness.active(db, scope))
     harness.get(db, payload['harness_id'])
-    for key in ('task_timeout',):
-        if payload.get(key) is not None and not 0 < payload[key] < float('inf'):
-            raise ValueError(f'{key} must be finite and positive')
-    for key in ('repairs', 'max_tokens'):
-        value = payload.get(key)
-        if value is not None and (type(value) is not int or value < (1 if key == 'max_tokens' else 0)):
-            raise ValueError(f'Invalid {key}')
+    for field in ('task_timeout',):
+        if payload.get(field) is not None and not 0 < payload[field] < float('inf'):
+            raise ValueError(f'{field} must be finite and positive')
+    for field in ('repairs', 'max_tokens'):
+        value = payload.get(field)
+        if value is not None and (type(value) is not int or value < (1 if field == 'max_tokens' else 0)):
+            raise ValueError(f'Invalid {field}')
     reject_code = payload.get('check_reject_code', 1)
     if type(reject_code) is not int or not 1 <= reject_code <= 255:
         raise ValueError('Checker rejection code must be an integer from 1 to 255')
     if payload.get('repairs', 0) and (kind != 'codex' or not payload.get('check')):
         raise ValueError('Repair requires a coding task and a predeclared check')
-    if payload.get('check_files'):
+    if payload.get('check_files') and not payload.get('isolate'):
         payload['check_fingerprints'] = memory.file_fingerprints(scope, payload['check_files'])
     if 'check' in payload and (not isinstance(payload['check'], list) or not payload['check'] or not all(isinstance(x, str) for x in payload['check'])):
         raise ValueError('Check must be a nonempty JSON array of command arguments')
     with db:
+        db.execute('BEGIN IMMEDIATE')
+        existing = durability.duplicate(db, key, digest)
+        if existing is not None:
+            return existing
         cursor = db.execute(
             "INSERT INTO jobs(kind,payload,cwd,due,interval,timeout,max_attempts,updated,acceptance) VALUES(?,?,?,?,?,?,?,?,?)",
             (kind, json.dumps(payload), str(Path(cwd).resolve()), now + delay,
              interval, timeout, retries + 1, now, acceptance),
         )
+        if key is not None:
+            db.execute('INSERT INTO submissions VALUES(?,?,?)', (key, digest, cursor.lastrowid))
     return cursor.lastrowid
 
 
-def claim(db):
+def claim(db, lane="all"):
     # Serialize selection and transition even if another writer enqueues work.
     with db:
         db.execute("BEGIN IMMEDIATE")
-        job = db.execute("SELECT * FROM jobs WHERE status='pending' AND due<=? ORDER BY due,id LIMIT 1", (time.time(),)).fetchone()
+        job = db.execute("SELECT * FROM jobs WHERE status='pending' AND due<=? AND (?='all' OR (?='monitor' AND kind='http') OR (?='work' AND kind!='http')) ORDER BY due,id LIMIT 1", (time.time(), lane, lane, lane)).fetchone()
         if job:
+            saved = db.execute("SELECT cp.* FROM checkpoints cp JOIN cycles c ON c.id=cp.cycle_id WHERE c.job_id=? AND c.status='active' AND cp.phase IN ('verify','finalize') ORDER BY cp.cycle_id DESC LIMIT 1", (job['id'],)).fetchone()
+            if saved:
+                restored = json.loads(saved['job'])
+                restored['resume_phase'] = saved['phase']
+                db.execute("UPDATE jobs SET status='running',updated=? WHERE id=?", (time.time(), job['id']))
+                lifecycle.trace(db, restored['attempt_id'], 'recover', 'resumed', {'phase': saved['phase']})
+                return restored
             db.execute("UPDATE jobs SET status='running', attempts=attempts+1, updated=? WHERE id=?", (time.time(), job['id']))
             job = dict(job)
             job['attempts'] += 1
@@ -138,19 +186,21 @@ def finish(db, job, error, output, hold=False, outcome_status=None):
             status, attempts = 'running', job['attempts']
         db.execute('INSERT INTO outcomes(attempt_id,finished,status,error,output) VALUES(?,?,?,?,?)',
                    (job['attempt_id'], now, outcome_status or ('failed' if error else 'succeeded'), error, output[-16000:]))
+        if hold:
+            durability.checkpoint(db, job, 'execute' if error else ('verify' if json.loads(job['payload']).get('check') else 'finalize'))
         db.execute("UPDATE jobs SET status=?,due=?,attempts=?,last_error=?,last_output=?,updated=? WHERE id=?",
                    (status, due, attempts, error, output[-16000:], now, job['id']))
 
 
-def history(db, job_id=None):
+def history(db, job_id=None, kind=None):
     return [dict(row) for row in db.execute("""
-        SELECT a.*, o.finished, o.status, o.error, o.output,
+        SELECT a.*, j.kind AS job_kind, o.finished, o.status, o.error, o.output,
             e.id AS evaluation_id, e.verdict, e.reviewer, e.evidence, e.notes,
             e.intervention_minutes
-        FROM attempts a LEFT JOIN outcomes o ON o.attempt_id=a.id
+        FROM attempts a JOIN jobs j ON j.id=a.job_id LEFT JOIN outcomes o ON o.attempt_id=a.id
         LEFT JOIN evaluations e ON e.id=(SELECT MAX(id) FROM evaluations WHERE attempt_id=a.id)
-        WHERE (? IS NULL OR a.job_id=?) ORDER BY a.id
-    """, (job_id, job_id))]
+        WHERE (? IS NULL OR a.job_id=?) AND (? IS NULL OR j.kind=?) ORDER BY a.id
+    """, (job_id, job_id, kind, kind))]
 
 
 def evaluate(db, attempt_id, verdict, reviewer, evidence, notes='', intervention_minutes=0):
@@ -172,14 +222,14 @@ def evaluate(db, attempt_id, verdict, reviewer, evidence, notes='', intervention
     return cursor.lastrowid
 
 
-def metrics(db):
-    rows = history(db)
+def metrics(db, kind=None):
+    rows = history(db, kind=kind)
     completed = [row for row in rows if row['finished'] is not None]
     reviewed = [row for row in completed if row['verdict'] is not None]
     decisive = [row for row in reviewed if row['verdict'] != 'inconclusive']
     accepted = sum(row['verdict'] == 'accepted' for row in decisive)
-    usage = db.execute('SELECT SUM(input_tokens),SUM(cached_input_tokens),SUM(output_tokens),SUM(cost_usd),COUNT(DISTINCT CASE WHEN cost_usd IS NOT NULL AND EXISTS(SELECT 1 FROM outcomes o WHERE o.attempt_id=usage.attempt_id) THEN attempt_id END) FROM usage').fetchone()
-    cycles = db.execute("SELECT COUNT(*),SUM(CASE WHEN status='accepted' THEN 1 ELSE 0 END),SUM(MAX(0,completed-started)) FROM cycles WHERE completed IS NOT NULL").fetchone()
+    usage = db.execute('SELECT SUM(input_tokens),SUM(cached_input_tokens),SUM(output_tokens),SUM(cost_usd),COUNT(DISTINCT CASE WHEN cost_usd IS NOT NULL AND EXISTS(SELECT 1 FROM outcomes o WHERE o.attempt_id=usage.attempt_id) THEN attempt_id END) FROM usage WHERE (? IS NULL OR attempt_id IN (SELECT a.id FROM attempts a JOIN jobs j ON j.id=a.job_id WHERE j.kind=?))', (kind,kind)).fetchone()
+    cycles = db.execute("SELECT COUNT(*),SUM(CASE WHEN c.status='accepted' THEN 1 ELSE 0 END),SUM(MAX(0,c.completed-c.started)) FROM cycles c JOIN jobs j ON j.id=c.job_id WHERE c.completed IS NOT NULL AND (? IS NULL OR j.kind=?)", (kind,kind)).fetchone()
     return {
         'completed_cycles_with_timing': cycles[0], 'automatically_accepted_cycles': cycles[1] or 0,
         'total_cycle_wall_seconds': cycles[2],
@@ -242,10 +292,15 @@ def execute(job, stop, db=None, heartbeat=None):
         raise TimeoutError('Task deadline exhausted during preparation')
     effective_timeout = min(job['timeout'], remaining)
     # Spool to disk to keep verbose jobs from exhausting worker memory.
-    with tempfile.TemporaryFile() as output:
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryDirectory(prefix='agent-receipts-') as receipt_dir:
         runner = str(Path(__file__).with_name('runner.py').resolve())
+        environment = dict(os.environ)
+        if db is not None and job['kind'] == 'codex':
+            environment['ALWAYS_ON_AGENT_USAGE_PATH'] = str(Path(receipt_dir) / 'usage.jsonl')
+        if db is not None and job.get('cycle_id'):
+            environment['ALWAYS_ON_AGENT_OPERATION_KEY'] = durability.operation_key(db, job)
         process = subprocess.Popen([sys.executable, runner, *command], cwd=job['cwd'], stdout=output,
-                                   stdin=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+                                   stdin=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, env=environment)
         deadline = time.monotonic() + effective_timeout
         execution_error = None
         try:
@@ -265,7 +320,14 @@ def execute(job, stop, db=None, heartbeat=None):
                 process.stdin.close()
         if db is not None and job['kind'] == 'codex':
             output.seek(0)
-            evaluation.parse_usage(db, job['attempt_id'], output)
+            receipts = Path(receipt_dir) / 'usage.jsonl'
+            if receipts.exists():
+                with receipts.open('rb') as stream:
+                    evaluation.parse_usage(db, job['attempt_id'], stream, require_complete=True)
+            else:
+                with db:
+                    db.execute('INSERT INTO usage_integrity VALUES(?,?,?)', (job['attempt_id'], 0, 'Receipt channel missing'))
+            evaluation.parse_usage(db, job['attempt_id'], output, include_usage=False)
         output.seek(0, os.SEEK_END)
         output.seek(max(0, output.tell() - 16000))
         tail = output.read().decode(errors='replace')
@@ -280,6 +342,17 @@ def check_attempt(db, job, stop, heartbeat=None):
     payload = json.loads(job['payload'])
     if not payload.get('check') or stop.is_set():
         return None
+    verification_key = job.get('_verification_key', f'attempt:{job["attempt_id"]}:initial')
+    prior = db.execute('SELECT * FROM verification_runs WHERE key=?', (verification_key,)).fetchone()
+    # Old attempts may predate verification-run receipts.
+    if prior is None and '_verification_key' not in job:
+        prior = db.execute('SELECT * FROM checks WHERE attempt_id=?', (job['attempt_id'],)).fetchone()
+    evidence = f'verification run {verification_key}'
+    if prior:
+        if not db.execute('SELECT 1 FROM evaluations WHERE attempt_id=? AND evidence=?', (job['attempt_id'], evidence)).fetchone():
+            evaluate(db, job['attempt_id'], prior['verdict'], 'predeclared-check', evidence, notes=prior['output'])
+        category = prior['category'] if 'category' in prior.keys() else {'accepted':'accepted','rejected':'task_result','inconclusive':'checker_failure'}[prior['verdict']]
+        return {'verdict': prior['verdict'], 'category': category, 'output': prior['output']}
     started = time.time()
     with db:
         lifecycle.trace(db, job['attempt_id'], 'verify', 'started', {'argv': payload['check']})
@@ -305,11 +378,13 @@ def check_attempt(db, job, stop, heartbeat=None):
     with db:
         if job['interval'] is not None:
             db.execute('UPDATE jobs SET due=?,updated=? WHERE id=?', (time.time() + job['interval'], time.time(), job['id']))
-        db.execute('INSERT INTO checks VALUES(?,?,?,?,?,?)',
+        db.execute('INSERT INTO verification_runs VALUES(?,?,?,?,?,?,?,?)',
+                   (verification_key, job['attempt_id'], json.dumps(payload['check']), started, time.time(), verdict, category, output))
+        db.execute('INSERT OR IGNORE INTO checks VALUES(?,?,?,?,?,?)',
                    (job['attempt_id'], json.dumps(payload['check']), started, time.time(), verdict, output))
         lifecycle.trace(db, job['attempt_id'], 'verify', 'completed', {'verdict': verdict, 'category': category, 'output': output[-3000:]})
     evaluate(db, job['attempt_id'], verdict, 'predeclared-check',
-             f'checks table attempt {job["attempt_id"]}', notes=output)
+             evidence, notes=output)
     return {'verdict': verdict, 'category': category, 'output': output}
 
 
@@ -322,6 +397,27 @@ def beat(db, run_id):
             db.execute('INSERT INTO heartbeats(run_id,observed) VALUES(?,?)', (run_id, now))
 
 
+def worker_loop(db, db_path, stop, poll=1, lane='all'):
+    now = time.time()
+    with db:
+        run_id = db.execute('INSERT INTO worker_runs(pid,started,heartbeat,lane) VALUES(?,?,?,?)', (os.getpid(), now, now, lane)).lastrowid
+        db.execute('INSERT INTO heartbeats(run_id,observed) VALUES(?,?)', (run_id, now))
+    try:
+        last_event = db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
+        LOG.info('Worker ready; lane=%s database=%s', lane, db_path)
+        while not stop.is_set():
+            beat(db, run_id)
+            job = claim(db, lane)
+            if not job:
+                stop.wait(poll)
+                continue
+            lifecycle.process(db, job, durability.Stop(stop, db, job['id']), lambda: beat(db, run_id))
+            last_event = evaluation.notify(db, last_event, lane=lane)
+    finally:
+        with db:
+            db.execute('UPDATE worker_runs SET heartbeat=?,stopped=? WHERE id=?', (time.time(), time.time(), run_id))
+
+
 def run(db, db_path, stop, poll=1):
     lock_path = str(Path(db_path).expanduser().resolve()) + '.lock'
     with open(lock_path, 'a') as lock:
@@ -329,39 +425,28 @@ def run(db, db_path, stop, poll=1):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError('A worker is already running for this database') from None
-        # A crashed worker may have performed side effects: delivery is at least once.
-        with db:
-            for abandoned in db.execute("SELECT a.id FROM attempts a JOIN jobs j ON j.id=a.job_id WHERE j.status='running' AND a.id=(SELECT MAX(id) FROM attempts WHERE job_id=j.id)").fetchall():
-                lifecycle.trace(db, abandoned['id'], 'recover', 'interrupted', {'delivery': 'at least once'})
-                db.execute("UPDATE cycles SET feedback=SUBSTR(COALESCE(feedback,'') || ?, -3000) WHERE status='active' AND id=(SELECT cycle_id FROM attempt_cycles WHERE attempt_id=?)",
-                           (f'\nWorker interrupted during attempt {abandoned["id"]}. Inspect existing artifacts before repeating side effects.', abandoned['id']))
-            db.execute("""INSERT INTO outcomes(attempt_id,finished,status,error,output)
-                SELECT a.id, ?, 'interrupted', 'Worker exited before recording an outcome', ''
-                FROM attempts a LEFT JOIN outcomes o ON o.attempt_id=a.id
-                WHERE o.attempt_id IS NULL""", (time.time(),))
-            db.execute("UPDATE jobs SET status='pending',updated=? WHERE status='running'", (time.time(),))
-        now = time.time()
-        with db:
-            run_id = db.execute('INSERT INTO worker_runs(pid,started,heartbeat) VALUES(?,?,?)',
-                                (os.getpid(), now, now)).lastrowid
-            db.execute('INSERT INTO heartbeats(run_id,observed) VALUES(?,?)', (run_id, now))
+        durability.recover(db)
+        errors = []
+        def monitor():
+            connection = None
+            try:
+                connection = connect(db_path)
+                worker_loop(connection, db_path, stop, poll, 'monitor')
+            except Exception as exc:
+                errors.append(exc)
+                stop.set()
+            finally:
+                if connection:
+                    connection.close()
+        thread = threading.Thread(target=monitor, name='http-monitor', daemon=True)
+        thread.start()
         try:
-            last_event = db.execute('SELECT COALESCE(MAX(id),0) FROM events').fetchone()[0]
-            LOG.info('Worker ready; database=%s', db_path)
-            while not stop.is_set():
-                beat(db, run_id)
-                job = claim(db)
-                if not job:
-                    stop.wait(poll)
-                    continue
-                LOG.info('Starting job %s (%s)', job['id'], job['kind'])
-                lifecycle.process(db, job, stop, lambda: beat(db, run_id))
-                last_event = evaluation.notify(db, last_event)
-            LOG.info('Worker stopped')
+            worker_loop(db, db_path, stop, poll, 'work')
         finally:
-            with db:
-                db.execute('UPDATE worker_runs SET heartbeat=?,stopped=? WHERE id=?',
-                           (time.time(), time.time(), run_id))
+            stop.set()
+            thread.join(timeout=15)
+        if errors:
+            raise RuntimeError(f'Monitor worker failed: {errors[0]}')
 
 
 
@@ -389,6 +474,10 @@ def main():
     worker.add_argument('--poll', type=positive, default=1)
     for name in ('exec', 'task', 'watch'):
         sub = commands.add_parser(name)
+        sub.add_argument('--key', help='Idempotent submission key; reuse only for the same request')
+        sub.add_argument('--retry-policy', choices=['safe','never'], help='Declare whether execution is safe to repeat; commands/coding default to never')
+        sub.add_argument('--in-place', action='store_true', help='Explicitly run coding in the source checkout instead of an isolated worktree')
+        sub.add_argument('--base-ref', help='Explicit committed snapshot for isolated coding, e.g. HEAD')
         sub.add_argument('--task-timeout', type=positive, help='Total wall-time budget across execution, checks, retries and repairs')
         sub.add_argument('--max-tokens', type=nonnegative, help='Reported input + output token budget across this task cycle')
         sub.add_argument('--repairs', type=nonnegative, default=0, help='Maximum coding repair rounds after checker rejection')
@@ -404,7 +493,7 @@ def main():
         sub.add_argument('--cwd', default=os.getcwd())
         sub.add_argument('--interval', type=positive, help='Repeat after each completed cycle, in seconds')
         sub.add_argument('--timeout', type=positive, default=300 if name != 'watch' else 10)
-        sub.add_argument('--retries', type=nonnegative, default=2)
+        sub.add_argument('--retries', type=nonnegative, default=2, help='Execution retry cap when --retry-policy safe is declared')
         if name == 'exec':
             sub.add_argument('argv', nargs=argparse.REMAINDER)
         elif name == 'task':
@@ -416,7 +505,8 @@ def main():
     hist.add_argument('--job', type=int)
     reviews = commands.add_parser('evaluations', help='Show the complete append-only review history')
     reviews.add_argument('--attempt', type=int)
-    commands.add_parser('metrics', help='Summarize execution and reviewed acceptance separately')
+    metric_command = commands.add_parser('metrics', help='Summarize execution and reviewed acceptance separately')
+    metric_command.add_argument('--kind',choices=['codex','command','http'])
     review = commands.add_parser('evaluate', help='Append an evidence-backed attempt evaluation')
     review.add_argument('attempt', type=int)
     review.add_argument('--verdict', required=True, choices=['accepted', 'rejected', 'inconclusive'])
@@ -446,7 +536,7 @@ def main():
                 'SELECT * FROM evaluations WHERE (? IS NULL OR attempt_id=?) ORDER BY id',
                 (args.attempt, args.attempt))], indent=2))
         elif args.action == 'metrics':
-            print(json.dumps(metrics(db), indent=2))
+            print(json.dumps(metrics(db,args.kind), indent=2))
         elif args.action == 'evaluate':
             try:
                 print(evaluate(db, args.attempt, args.verdict, args.reviewer, args.evidence,
@@ -471,6 +561,10 @@ def main():
                 kind, payload = 'http', {'url': args.url}
             payload.update(no_memory=args.no_memory, check_timeout=args.check_timeout, model=args.model, sandbox=args.sandbox,
                            task_timeout=args.task_timeout, max_tokens=args.max_tokens, repairs=args.repairs, check_reject_code=args.check_reject_code, check_files=args.check_file)
+            if kind == 'codex':
+                payload.update(isolate=not args.in_place, base_ref=args.base_ref)
+            if args.retry_policy is not None:
+                payload['retry_policy'] = args.retry_policy
             if args.harness is not None:
                 payload['harness_id'] = args.harness
             if args.check_reject_code == 0:
@@ -483,7 +577,7 @@ def main():
                 except ValueError as exc:
                     parser.error(str(exc))
             try:
-                print(enqueue(db, kind, payload, args.cwd, interval=args.interval, timeout=args.timeout, retries=args.retries, acceptance=args.acceptance))
+                print(enqueue(db, kind, payload, args.cwd, interval=args.interval, timeout=args.timeout, retries=args.retries, acceptance=args.acceptance, key=args.key))
             except ValueError as exc:
                 parser.error(str(exc))
     finally:

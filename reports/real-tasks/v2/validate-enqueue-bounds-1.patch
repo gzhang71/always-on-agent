@@ -1,0 +1,94 @@
+diff --git a/always_on_agent/cli.py b/always_on_agent/cli.py
+index 70c5ba9..88f1494 100644
+--- a/always_on_agent/cli.py
++++ b/always_on_agent/cli.py
+@@ -5,6 +5,7 @@ import contextlib
+ import fcntl
+ import json
+ import logging
++import math
+ import os
+ from pathlib import Path
+ import signal
+@@ -68,6 +69,21 @@ def connect(path):
+ 
+ 
+ def enqueue(db, kind, payload, cwd, delay=0, interval=None, timeout=300, retries=2, acceptance=None):
++    def finite_number(value, *, positive):
++        try:
++            return not isinstance(value, bool) and math.isfinite(value) and (value > 0 if positive else value >= 0)
++        except (TypeError, ValueError, OverflowError):
++            return False
++
++    if not finite_number(timeout, positive=True):
++        raise ValueError('timeout must be finite and positive')
++    if not finite_number(delay, positive=False):
++        raise ValueError('delay must be finite and nonnegative')
++    if interval is not None and not finite_number(interval, positive=True):
++        raise ValueError('interval must be None or finite and positive')
++    if type(retries) is not int or retries < 0:
++        raise ValueError('retries must be a nonnegative integer')
++
+     now = time.time()
+     payload = dict(payload)
+     scope = str(Path(cwd).resolve())
+diff --git a/tests/test_enqueue.py b/tests/test_enqueue.py
+new file mode 100644
+index 0000000..3145777
+--- /dev/null
++++ b/tests/test_enqueue.py
+@@ -0,0 +1,54 @@
++from pathlib import Path
++import tempfile
++import unittest
++
++from always_on_agent.cli import connect, enqueue
++
++
++class EnqueueValidationTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.db = connect(Path(self.tmp.name) / 'jobs.db')
++
++    def tearDown(self):
++        self.db.close()
++        self.tmp.cleanup()
++
++    def enqueue(self, **kwargs):
++        return enqueue(self.db, 'command', {'argv': ['true']}, self.tmp.name, **kwargs)
++
++    def assert_invalid_without_job(self, **kwargs):
++        before = self.db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0]
++        with self.assertRaises(ValueError):
++            self.enqueue(**kwargs)
++        after = self.db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0]
++        self.assertEqual(after, before)
++
++    def test_timeout_must_be_finite_and_positive(self):
++        for value in (0, -1, float('inf'), float('-inf'), float('nan'), True, '1'):
++            with self.subTest(value=value):
++                self.assert_invalid_without_job(timeout=value)
++
++    def test_delay_must_be_finite_and_nonnegative(self):
++        for value in (-1, float('inf'), float('-inf'), float('nan'), True, '0'):
++            with self.subTest(value=value):
++                self.assert_invalid_without_job(delay=value)
++
++    def test_interval_must_be_none_or_finite_and_positive(self):
++        for value in (0, -1, float('inf'), float('-inf'), float('nan'), True, '1'):
++            with self.subTest(value=value):
++                self.assert_invalid_without_job(interval=value)
++
++    def test_retries_must_be_nonnegative_integer_and_not_bool(self):
++        for value in (-1, 1.0, float('inf'), float('nan'), True, '1'):
++            with self.subTest(value=value):
++                self.assert_invalid_without_job(retries=value)
++
++    def test_boundary_values_are_accepted(self):
++        ident = self.enqueue(timeout=0.1, delay=0, interval=None, retries=0)
++        self.assertIsInstance(ident, int)
++        self.assertEqual(self.db.execute('SELECT COUNT(*) FROM jobs').fetchone()[0], 1)
++
++
++if __name__ == '__main__':
++    unittest.main()

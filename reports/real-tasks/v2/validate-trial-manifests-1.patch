@@ -1,0 +1,110 @@
+diff --git a/always_on_agent/pilot.py b/always_on_agent/pilot.py
+index 2539885..68a09da 100644
+--- a/always_on_agent/pilot.py
++++ b/always_on_agent/pilot.py
+@@ -54,17 +54,24 @@ def load_manifest(path):
+         raise ValueError('Manifest needs 2–16 tasks and both development/heldout splits')
+     identifiers = set()
+     for task in tasks:
++        lessons = task.get('lessons', []) if isinstance(task, dict) else None
+         if (not isinstance(task, dict) or not isinstance(task.get('id'), str) or task['id'] in identifiers
+                 or not task['id'].replace('-', '').replace('_', '').isalnum()
+                 or task.get('split') not in ('development', 'heldout')
+                 or not isinstance(task.get('prompt'), str) or not task['prompt'].strip()
+                 or not isinstance(task.get('files'), dict) or not task['files']
+                 or not isinstance(task.get('check'), list) or not task['check']
+-                or not all(isinstance(x, str) for x in task['check'])):
++                or not all(isinstance(x, str) and x.strip() for x in task['check'])
++                or not isinstance(lessons, list)
++                or not all(isinstance(lesson, dict)
++                           and isinstance(lesson.get('text'), str) and lesson['text'].strip()
++                           and isinstance(lesson.get('evidence'), str) and lesson['evidence'].strip()
++                           for lesson in lessons)):
+             raise ValueError('Invalid fixture definition')
+         identifiers.add(task['id'])
+         for name, content in task['files'].items():
+-            if Path(name).is_absolute() or '..' in Path(name).parts or '.git' in Path(name).parts or not isinstance(content, str):
++            if (not isinstance(name, str) or Path(name) == Path('.') or Path(name).is_absolute()
++                    or '..' in Path(name).parts or '.git' in Path(name).parts or not isinstance(content, str)):
+                 raise ValueError('Fixture files must be relative, non-Git paths and string contents')
+     if {task['split'] for task in tasks} != {'development', 'heldout'}:
+         raise ValueError('Both development and heldout splits are required')
+diff --git a/tests/test_pilot.py b/tests/test_pilot.py
+new file mode 100644
+index 0000000..64a037a
+--- /dev/null
++++ b/tests/test_pilot.py
+@@ -0,0 +1,73 @@
++import copy
++import json
++from pathlib import Path
++import tempfile
++import unittest
++
++from always_on_agent.pilot import load_manifest
++
++
++class PilotManifestTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.path = Path(self.tmp.name) / 'manifest.json'
++        self.manifest = {
++            'suite': 'test',
++            'tasks': [
++                {'id': 'dev', 'split': 'development', 'prompt': 'Fix it',
++                 'files': {'solution.py': 'pass\n'}, 'check': ['python', '-c', 'pass']},
++                {'id': 'heldout', 'split': 'heldout', 'prompt': 'Fix it too',
++                 'files': {'solution.py': 'pass\n'}, 'check': ['python', '-c', 'pass'],
++                 'lessons': [{'text': 'Use the specification', 'evidence': 'Reviewed fixture'}]},
++            ],
++        }
++
++    def tearDown(self):
++        self.tmp.cleanup()
++
++    def load(self, manifest):
++        self.path.write_text(json.dumps(manifest))
++        return load_manifest(self.path)
++
++    def test_valid_manifest_is_preserved(self):
++        loaded, digest = self.load(self.manifest)
++        self.assertEqual(loaded, self.manifest)
++        self.assertEqual(len(digest), 64)
++
++    def test_rejects_malformed_optional_lessons(self):
++        malformed = [
++            None,
++            {},
++            ['lesson'],
++            [{}],
++            [{'text': '', 'evidence': 'source'}],
++            [{'text': 'lesson', 'evidence': '   '}],
++            [{'text': 1, 'evidence': 'source'}],
++            [{'text': 'lesson', 'evidence': 1}],
++        ]
++        for lessons in malformed:
++            with self.subTest(lessons=lessons):
++                manifest = copy.deepcopy(self.manifest)
++                manifest['tasks'][0]['lessons'] = lessons
++                with self.assertRaises(ValueError):
++                    self.load(manifest)
++
++    def test_rejects_empty_and_dot_fixture_names(self):
++        for name in ('', '.'):
++            with self.subTest(name=name):
++                manifest = copy.deepcopy(self.manifest)
++                manifest['tasks'][0]['files'] = {name: 'content'}
++                with self.assertRaises(ValueError):
++                    self.load(manifest)
++
++    def test_rejects_empty_and_non_string_check_arguments(self):
++        for argument in ('', '   ', None, 1):
++            with self.subTest(argument=argument):
++                manifest = copy.deepcopy(self.manifest)
++                manifest['tasks'][0]['check'] = ['python', argument]
++                with self.assertRaises(ValueError):
++                    self.load(manifest)
++
++
++if __name__ == '__main__':
++    unittest.main()

@@ -101,7 +101,7 @@ def engine_digest():
     from pathlib import Path
     root = Path(__file__).resolve().parent
     digest = hashlib.sha256()
-    for name in ('cli.py', 'memory.py', 'evaluation.py', 'harness.py', 'lifecycle.py', 'runner.py', 'pilot.py'):
+    for name in ('cli.py', 'memory.py', 'evaluation.py', 'harness.py', 'lifecycle.py', 'runner.py', 'pilot.py', 'durability.py', 'workspaces.py', 'capture.py', 'feedback.py', 'trials.py'):
         digest.update(name.encode())
         digest.update((root / name).read_bytes())
     return digest.hexdigest()

@@ -57,7 +57,7 @@ def probe(destination):
         p.wait(timeout=5)
 
     def completed(ident):
-        return db.execute("SELECT status FROM jobs WHERE id=?", (ident,)).fetchone()[0] == 'succeeded'
+        return db.execute("SELECT status FROM jobs WHERE id=?", (ident,)).fetchone()[0] in ('succeeded','completed_unverified')
 
     def alive(pid):
         result = subprocess.run(['ps', '-o', 'stat=', '-p', str(pid)], capture_output=True, text=True)
@@ -67,7 +67,7 @@ def probe(destination):
         for index in range(3):
             marker = root / f'child-{index}.pid'
             script = f'import os,time; from pathlib import Path; Path({str(marker)!r}).write_text(str(os.getpid())); time.sleep(60)'
-            ident = enqueue(db, 'command', {'argv': [sys.executable, '-c', script]}, root, timeout=120, retries=0)
+            ident = enqueue(db, 'command', {'retry_policy': 'safe', 'argv': [sys.executable, '-c', script]}, root, timeout=120, retries=0)
             worker = start()
             wait_until(marker.exists)
             pid = int(marker.read_text())
@@ -76,7 +76,7 @@ def probe(destination):
             # Replace the pending work with a harmless completion after recording interruption.
             # A real retry runs the original payload; this fixture uses a one-shot marker.
             with db:
-                db.execute('UPDATE jobs SET payload=? WHERE id=?', (json.dumps({'argv': [sys.executable, '-c', 'pass']}), ident))
+                db.execute('UPDATE jobs SET payload=? WHERE id=?', (json.dumps({'retry_policy':'safe','argv': [sys.executable, '-c', 'pass']}), ident))
             began = time.monotonic()
             worker = start()
             wait_until(lambda: completed(ident))

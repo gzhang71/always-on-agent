@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1140" viewBox="0 0 1600 1140" role="img" aria-labelledby="title desc"><title id="title">Always-on agent workflow</title><desc id="desc">Durable queue routes coding and commands through prepare, execute and verify, with bounded repair and reviewed results. HTTP monitoring has a dedicated lane. Checkpoints resume verification without repeating completed execution.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8394aa"/></marker></defs><rect width="1600" height="1140" rx="28" fill="#fafbfd"/><g font-family="Arial,Helvetica,sans-serif">
+<text x="40" y="74.0" font-size="44" font-weight="700" fill="#182b45" text-anchor="start">Always-on agent</text>
+<text x="40" y="114.0" font-size="23" font-weight="400" fill="#58708c" text-anchor="start">Durable requests. Isolated work. Evidence before acceptance.</text>
+<rect x="40" y="150" width="270" height="750" rx="24" fill="#f0f3f8" stroke="#dce4ee"/>
+<text x="68" y="190.0" font-size="18" font-weight="700" fill="#58708c" text-anchor="start">01   SUBMIT + CONTROL</text>
+<rect x="350" y="150" width="1210" height="535" rx="24" fill="#edf3fd" stroke="#dce4ee"/>
+<text x="378" y="190.0" font-size="18" font-weight="700" fill="#345e9d" text-anchor="start">02   CODING + COMMAND LANE</text>
+<rect x="350" y="710" width="1210" height="190" rx="24" fill="#eaf6f0" stroke="#dce4ee"/>
+<text x="378" y="750.0" font-size="18" font-weight="700" fill="#2f735c" text-anchor="start">03   HTTP MONITORING LANE</text>
+<rect x="40" y="940" width="1520" height="135" rx="24" fill="#f1eef9" stroke="#dce4ee"/>
+<text x="68" y="980.0" font-size="18" font-weight="700" fill="#6c5890" text-anchor="start">DURABLE EVIDENCE + RECOVERY</text>
+<rect x="70" y="240" width="210" height="100" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="175.0" y="283.05" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Submit</text>
+<text x="175.0" y="316.55" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">CLI or schedule</text>
+<rect x="70" y="405" width="210" height="140" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="175.0" y="456.0" font-size="24" font-weight="700" fill="#182b45" text-anchor="middle">SQLite queue</text>
+<text x="175.0" y="489.2" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Submission keys</text>
+<text x="175.0" y="512.6" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Pinned inputs + budgets</text>
+<rect x="70" y="625" width="210" height="100" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="175.0" y="667.0" font-size="22" font-weight="700" fill="#182b45" text-anchor="middle">Job controls</text>
+<text x="175.0" y="699.6" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Pause / resume / cancel</text>
+<text x="175" y="809.0" font-size="19" font-weight="400" fill="#58708c" text-anchor="middle">launchd supervisor</text>
+<text x="175" y="833.7" font-size="19" font-weight="400" fill="#58708c" text-anchor="middle">Restart + heartbeats</text>
+<rect x="390" y="218" width="460" height="60" rx="16" fill="#f1eafa" stroke="#c0b1da" stroke-width="1.5"/>
+<text x="620.0" y="255.35" font-size="21" font-weight="700" fill="#182b45" text-anchor="middle">Approved memory + project context</text>
+<rect x="390" y="320" width="200" height="120" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="490.0" y="361.35" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Prepare</text>
+<text x="490.0" y="394.85" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Pinned harness</text>
+<text x="490.0" y="418.25" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Coding: Git worktree</text>
+<rect x="650" y="320" width="200" height="120" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="750.0" y="361.35" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Execute</text>
+<text x="750.0" y="394.85" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Command or Codex</text>
+<text x="750.0" y="418.25" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Checkpoint completion</text>
+<rect x="910" y="320" width="200" height="120" rx="16" fill="#ffffff" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="1010.0" y="361.35" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Verify</text>
+<text x="1010.0" y="394.85" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Fixed acceptance</text>
+<text x="1010.0" y="418.25" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">checker</text>
+<rect x="1230" y="300" width="280" height="85" rx="16" fill="#e4f3e9" stroke="#9cc6ae" stroke-width="1.5"/>
+<text x="1370.0" y="335.55" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Accepted</text>
+<text x="1370.0" y="369.05" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Check passed</text>
+<rect x="1230" y="430" width="280" height="100" rx="16" fill="#fff4dc" stroke="#d8bc7e" stroke-width="1.5"/>
+<text x="1370.0" y="461.35" font-size="25" font-weight="700" fill="#182b45" text-anchor="middle">Needs review</text>
+<text x="1370.0" y="494.85" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Checker issue or</text>
+<text x="1370.0" y="518.25" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">uncertain effects</text>
+<rect x="650" y="505" width="200" height="80" rx="16" fill="#f5f6f8" stroke="#cdd9e8" stroke-width="1.5"/>
+<text x="750.0" y="537.35" font-size="23" font-weight="700" fill="#182b45" text-anchor="middle">Completed</text>
+<text x="750.0" y="570.25" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">No checker: unverified</text>
+<text x="1370" y="417.0" font-size="17" font-weight="400" fill="#58708c" text-anchor="middle">No automatic merge or push</text>
+<text x="750" y="636.0" font-size="21" font-weight="400" fill="#86632c" text-anchor="middle">Rejected result → bounded coding repair → fresh context</text>
+<text x="750" y="664.0" font-size="17" font-weight="400" fill="#86632c" text-anchor="middle">Repair / retry budget exhausted → Failed</text>
+<rect x="390" y="765" width="260" height="85" rx="16" fill="#ffffff" stroke="#b3d2c2" stroke-width="1.5"/>
+<text x="520.0" y="800.2" font-size="24" font-weight="700" fill="#182b45" text-anchor="middle">Scheduled GET</text>
+<text x="520.0" y="833.4000000000001" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Dedicated capacity</text>
+<rect x="750" y="765" width="260" height="85" rx="16" fill="#ffffff" stroke="#b3d2c2" stroke-width="1.5"/>
+<text x="880.0" y="800.2" font-size="24" font-weight="700" fill="#182b45" text-anchor="middle">Health result</text>
+<text x="880.0" y="833.4000000000001" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Status + timeout</text>
+<rect x="1110" y="765" width="400" height="85" rx="16" fill="#ffffff" stroke="#b3d2c2" stroke-width="1.5"/>
+<text x="1310.0" y="800.2" font-size="24" font-weight="700" fill="#182b45" text-anchor="middle">Failure / recovery events</text>
+<text x="1310.0" y="833.4000000000001" font-size="18" font-weight="400" fill="#58708c" text-anchor="middle">Inspect logs or desktop notifications</text>
+<text x="70" y="1016.0" font-size="23" font-weight="700" fill="#182b45" text-anchor="start">Checkpoints • traces • usage • patches</text>
+<text x="760" y="1012.0" font-size="22" font-weight="700" fill="#182b45" text-anchor="start">RECOVERY AFTER RECORDED COMPLETION</text>
+<text x="760" y="1041.0" font-size="18" font-weight="400" fill="#58708c" text-anchor="start">Resume verification on the same attempt.</text>
+<text x="760" y="1064.0" font-size="16" font-weight="400" fill="#58708c" text-anchor="start">Uncertain effects → declared-safe replay or explicit review.</text>
+<text x="40" y="1108.0" font-size="18" font-weight="400" fill="#58708c" text-anchor="start">Memory promotion is reviewed. Source changes stay isolated until you choose to integrate them.</text>
+<path d="M 175,348 L 175,397" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 288,475 L 330,475 L 330,380 L 382,380" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 288,485 L 330,485 L 330,807 L 382,807" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 175,617 L 175,553" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M 490,286 L 490,312" fill="none" stroke="#9781b5" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<path d="M 598,380 L 642,380" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 858,380 L 902,380" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 1118,350 L 1170,350 L 1170,342 L 1222,342" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 1118,410 L 1170,410 L 1170,480 L 1222,480" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 750,448 L 750,497" fill="none" stroke="#8394aa" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 1010,448 L 1010,600 L 490,600 L 490,448" fill="none" stroke="#a8894e" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 658,807 L 742,807" fill="none" stroke="#6e9e89" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<path d="M 1018,807 L 1102,807" fill="none" stroke="#6e9e89" stroke-width="2.2" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+</g></svg>

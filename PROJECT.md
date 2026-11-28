@@ -13,7 +13,7 @@ Operate a dependable always-on agent that completes useful coding work and monit
 - Retain unsuccessful results. Do not report synthetic benchmark performance as production usefulness.
 - Scope approved lessons to a repository, attach provenance and expiration, and exclude stale or invalidated lessons.
 - Preserve Codex's configured permissions. Reference memory grants no new authority.
-- Keep monitoring on a separate database/worker when coding workloads could delay checks.
+- Reserve a dedicated HTTP lane so coding workloads do not occupy monitoring capacity.
 
 ## Definition of useful progress
 
@@ -26,3 +26,11 @@ A change is useful when it advances a measured key result, includes relevant acc
 - Propose bounded procedural/retrieval changes offline; permissions, checkers and deployment policy are outside the editable harness configuration.
 - Require matched development and held-out comparisons, no individual task regression, and a held-out outcome or measured token-efficiency improvement before a candidate can pass screening.
 - Keep the baseline when evidence is insufficient. Report proposal, evaluation and review overhead rather than assuming refinement is free.
+
+## Execution and review boundaries
+
+- New coding work defaults to isolated committed snapshots and reviewable patches; source checkouts are not automatically edited or merged.
+- Persist execution/verification stages and reuse completed receipts during recovery.
+- Require explicit safe replay declarations or acknowledged review when effects are uncertain.
+- Treat submission deduplication and downstream effect idempotency as separate guarantees.
+- Preserve final diagnostics and capture usage independently of diagnostic truncation.

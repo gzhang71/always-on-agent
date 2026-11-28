@@ -2,7 +2,15 @@
 
 A durable local worker for commands, AI coding tasks, and HTTP monitoring. Python 3.11+ on macOS/Linux, with no third-party runtime dependencies. [EXPERIMENTS.md](EXPERIMENTS.md) tracks the proposed OKR, milestones, and measured results; [PROJECT.md](PROJECT.md) supplies project context.
 
-Memory decisions are documented in [MEMORY.md](MEMORY.md). The task lifecycle, budgets, traces, and offline improvement pilot are in [HARNESS.md](HARNESS.md).
+[Operations](OPERATIONS.md) · [Memory policy](MEMORY.md) · [Harness design](HARNESS.md) · [Milestones](EXPERIMENTS.md)
+
+## Workflow
+
+![Always-on agent workflow: a durable queue feeds isolated coding and command execution with verification and bounded repair, alongside a dedicated HTTP monitoring lane.](docs/diagrams/agent-workflow.svg)
+
+[Open full-size SVG](docs/diagrams/agent-workflow.svg) · [PNG preview](docs/diagrams/agent-workflow.png) · [Editable Excalidraw scene](docs/diagrams/agent-workflow.excalidraw)
+
+A submission key prevents duplicate queue entries. Coding work runs in its own Git worktree, and fixed checks decide acceptance. Checkpoints resume verification without repeating completed execution; uncertain effects require an explicit safe-replay policy or operator review. HTTP monitoring has dedicated capacity. Memory promotion and patch integration remain reviewed decisions.
 
 ## Start and enqueue work
 
@@ -41,11 +49,11 @@ python3 -m always_on_agent evaluations --attempt 1
 python3 -m always_on_agent metrics
 ```
 
-Every attempt snapshots its task specification and acceptance criteria. Outcomes, checks, and reviews are append-only during normal operation. `--acceptance` describes success; `--check` declares a command that verifies it. Check commands run without a shell, with a separate `--check-timeout` (default 60 seconds). A zero check exit appends an accepted evaluation; failure appends a rejected one. Shutdown during a check produces an inconclusive evaluation when it can be recorded. An interrupted worker may leave a check unreviewed; inspect coverage and review it explicitly.
+Every attempt snapshots its task specification and acceptance criteria. Outcomes, checks, and reviews are append-only during normal operation. `--acceptance` describes success; `--check` declares a command that verifies it. Check commands run without a shell, with a separate `--check-timeout` (default 60 seconds). New coding tasks default to an isolated Git worktree; reviewable patches are retained without modifying the source checkout. Execution-only completion is labeled `completed_unverified`. A zero check exit appends an accepted evaluation; failure appends a rejected one. Shutdown during a check produces an inconclusive evaluation when it can be recorded. An interrupted worker may leave a check unreviewed; inspect coverage and review it explicitly.
 
 Check commands must test observable results. Run a trusted acceptance suite outside the writable task workspace when stronger independence is needed. The worker and checker have the same OS privileges; this is not an adversarial security boundary. A rejected acceptance check can schedule a coding repair when `--repairs N` is explicitly enabled. Repairs preserve the original checker; execution retries and repair budgets are separate. Human reviews can supersede a check's verdict without erasing it.
 
-Metrics count **attempts**, including retries and recurring cycles. Acceptance rate excludes inconclusive and unreviewed attempts; review coverage exposes those gaps. Cost and execution/intervention time per accepted attempt include the recorded effort of unsuccessful attempts. Zero-denominator metrics are `null`. Cycle wall-time metrics include retries, backoff and verification; automatically accepted cycle counts are distinct from later human reviews. Legacy cycles without completion timing are not reconstructed. Intervention minutes on a revised evaluation are the revised total for that attempt, not an increment. Unreported intervention is unknown, even though the numeric default is zero.
+Metrics count **attempts**, including retries and recurring cycles. Acceptance rate excludes inconclusive and unreviewed attempts; review coverage exposes those gaps. Use `metrics --kind codex` to separate coding outcomes from periodic monitoring. Cost and execution/intervention time per accepted attempt include the recorded effort of unsuccessful attempts. Zero-denominator metrics are `null`. Cycle wall-time metrics include retries, backoff and verification; automatically accepted cycle counts are distinct from later human reviews. Legacy cycles without completion timing are not reconstructed. Intervention minutes on a revised evaluation are the revised total for that attempt, not an increment. Unreported intervention is unknown, even though the numeric default is zero.
 
 Codex JSON usage receipts capture input, cached-input, and output tokens when emitted. No token pricing is guessed. Record measured billing separately:
 
@@ -54,7 +62,7 @@ python3 -m always_on_agent usage
 python3 -m always_on_agent record-cost 1 --usd 0.12 --source 'Invoice line or billing receipt ID'
 ```
 
-Cost receipts are additive, so do not submit the same receipt twice. `cost_coverage` reports how many completed attempts have a receipt. Cost per accepted attempt remains unknown until every completed attempt has a recorded cost.
+Cost receipts from distinct sources are additive; duplicate measured-cost sources for one attempt are rejected. `cost_coverage` reports how many completed attempts have a receipt. Cost per accepted attempt remains unknown until every completed attempt has a recorded cost.
 
 ## Memory
 
@@ -75,7 +83,7 @@ python3 -m always_on_agent contexts
 
 New lessons start as candidates. Approval requires an actor and evidence; if linked to an attempt, its latest evaluation must be accepted. Lessons without an attempt source require explicit human verification of their cited evidence. A later rejected source review excludes the lesson. Invalidated or forgotten lessons cannot be reapproved; create a new candidate with fresh evidence.
 
-Coding jobs retrieve at most five relevant approved lessons, with a 6,000-character serialized lesson budget. Scope must exactly match the working directory. Expired lessons and lessons with changed dependencies are excluded. Prefer explicit relative `--depends` files so unrelated edits do not invalidate a lesson. Without dependencies, the legacy revision includes HEAD, tracked changes, and untracked file fingerprints; non-Git directories then rely on scope and expiration. `memory revalidate` refreshes evidence and returns a lesson to candidate status for reapproval. Retrieval is keyword-based; no embedding service is needed.
+Coding jobs retrieve at most five relevant approved lessons, with a 6,000-character serialized lesson budget. Lessons are scoped to the source repository directory and validated against the isolated execution tree when applicable. Expired lessons and lessons with changed dependencies are excluded. Prefer explicit relative `--depends` files so unrelated edits do not invalidate a lesson. Without dependencies, the legacy revision includes HEAD, tracked changes, and untracked file fingerprints; non-Git directories then rely on scope and expiration. `memory revalidate` refreshes evidence and returns a lesson to candidate status for reapproval. Retrieval is keyword-based; no embedding service is needed.
 
 The optional `PROJECT.md` contributes up to 6,000 characters of project goals and constraints. Codex reads repository `AGENTS.md` itself. Each injected context is recorded with its lesson IDs and a digest. Reference material grants no new authority. Use `task --no-memory` for a control run; it disables reusable lessons while retaining project context. Repair/retry attempts can retrieve again using capped failure feedback, with the read trigger and selected lesson IDs recorded in `trace`.
 
@@ -83,9 +91,9 @@ Forgetting clears the lesson's text/evidence and stops retrieval; earlier attemp
 
 ## Reliability and monitoring
 
-SQLite preserves jobs across restarts. A process lock permits one worker per database. A cycle deadline and optional reported-token threshold bound work across retries and repairs; token enforcement happens at CLI execution boundaries, not mid-generation. Work is serial; use a separate database and worker for monitoring when long coding tasks would delay checks. There is no network submission API.
+SQLite preserves jobs across restarts. A process lock permits one queue owner per database. Dedicated HTTP monitoring capacity runs alongside the coding/command lane. A cycle deadline and optional reported-token threshold bound work across retries and repairs; token enforcement happens at CLI execution boundaries, not mid-generation. Each lane is serial, so long coding jobs do not occupy monitoring capacity. There is no network submission API.
 
-Failed executions retry twice by default with capped exponential backoff; configure `--retries` and `--timeout`. Recurring jobs schedule their next cycle after execution, checks, or exhausted retries. HTTP checks record status, not response bodies. Initial healthy checks are quiet; failure and recovery transitions create deduplicated local events:
+Execution retries require an explicit `--retry-policy safe` declaration for command/coding jobs; HTTP GET monitoring is safe by default. `--retries` caps permitted retries and `--timeout` bounds each execution. Recurring jobs schedule their next cycle after execution, checks, or exhausted retries. HTTP checks record status, not response bodies. Initial healthy checks are quiet; failure and recovery transitions create deduplicated local events:
 
 ```sh
 python3 -m always_on_agent events
@@ -97,9 +105,9 @@ python3 -m always_on_agent heartbeats
 
 Events are durable local records. Desktop notifications are best effort and require macOS notification permission; no external messages or webhooks are sent. A worker writes heartbeat samples every 30 seconds while idle or executing commands. Long HTTP requests/checks can delay samples. `status` reports observed span, gaps, and freshness; a seven-day target is false until enough continuous evidence exists. Sleep and downtime count as gaps.
 
-SIGINT/SIGTERM stops the worker and its active command group. A containment runner also notices a closed worker pipe after a crash and terminates ordinary child process groups, escalating to SIGKILL. Processes that deliberately escape their group need OS-level containment. On restart, unfinished attempts receive interrupted outcomes and their jobs are requeued. Delivery is **at least once**: use idempotent jobs because a crash after a side effect can repeat it.
+SIGINT/SIGTERM stops the worker and its active command group. A containment runner also notices a closed worker pipe after a crash and terminates ordinary child process groups, escalating to SIGKILL. Processes that deliberately escape their group need OS-level containment. On restart, unfinished attempts receive interrupted outcomes. Recorded successful executions resume verification; uncertain executions are replayed only under a safe-retry policy, otherwise they enter `needs_review`. Delivery is **at least once**: use idempotent jobs because a crash after a side effect can repeat it.
 
-Commands run without a shell, with worker privileges and no interactive stdin. Use `sh -c` explicitly for shell syntax. Output spooling is capped at the first 8 MB per command; only a final 16 KB excerpt of that retained portion is stored. Extremely verbose jobs can therefore lose final output and token events. Common credential patterns are redacted in stored output, lessons, reviews, and logs; this is best effort. Executable job payloads and their specification snapshots retain raw arguments/prompts. Supply secrets through the environment, keep them out of prompts/output, and restrict database access. CLI-created databases/backups and service files use private permissions.
+Commands run without a shell, with worker privileges and no interactive stdin. Use `sh -c` explicitly for shell syntax. Diagnostic spooling retains a 1 MB head and 7 MB tail; a final 16 KB excerpt is stored. Codex usage receipts have an independent bounded channel, with incomplete capture explicitly recorded. Common credential patterns are redacted in stored output, lessons, reviews, and logs; this is best effort. Executable job payloads and their specification snapshots retain raw arguments/prompts. Supply secrets through the environment, keep them out of prompts/output, and restrict database access. CLI-created databases/backups and service files use private permissions.
 
 ## Background service
 
@@ -122,6 +130,12 @@ python3 -m always_on_agent prune --days 30 --archive /absolute/path/to/new-reten
 ```
 
 Pruning holds the worker lock and database write reservation, creates a consistent full backup, then removes completed attempts older than the retention cutoff with their dependent records and old heartbeat samples. Attempts referenced by lessons, unfinished attempts, and attempts in active task cycles are retained so maintenance cannot reset an active budget. Queued jobs remain. Old recent-output fields are cleared. The maintenance transaction temporarily removes append-only triggers and restores them before committing. Metrics afterward cover retained history. Archives retain original content and need their own retention policy; deletion is explicit, never automatic. SQLite triggers are not a tamper-proof audit mechanism. Existing databases migrate additively; historical attempts are not fabricated.
+
+## Real-task validation
+
+The two manifests in [experiments](experiments) cover ten actual defects and API-hardening tasks in this repository. Eight model executions passed their predeclared checks. A provider usage limit interrupted the last two runs: one partial patch was validated locally, and one task was implemented locally. All ten integrated checks now pass; those local completions are **not** counted as autonomous model successes.
+
+See [trial results](reports/real-task-results.json), [integrated checks](reports/real-task-integrated-checks.json), and [operational instructions](OPERATIONS.md#real-repository-trials). Human review effort and billing are unmeasured. These self-repository tasks are an initial workload, not a general productivity benchmark.
 
 ## Benchmarks and operational experiments
 

@@ -35,12 +35,30 @@ def configure(commands):
     refresh.add_argument('--actor', required=True)
     refresh.add_argument('--evidence', required=True)
     refresh.add_argument('--days', type=float, default=30)
+    feed = actions.add_parser('feedback')
+    feed.add_argument('--attempt', type=int, required=True)
+    feed.add_argument('--lesson', type=int, required=True)
+    feed.add_argument('--verdict', choices=['helpful','confirmed','irrelevant','misleading'], required=True)
+    feed.add_argument('--actor', required=True)
+    feed.add_argument('--evidence', required=True)
+    actions.add_parser('report')
     actions.add_parser('list')
     search = actions.add_parser('search')
     search.add_argument('query')
     search.add_argument('--scope', default=os.getcwd())
     for name in ('events', 'usage', 'contexts', 'checks', 'memory-events', 'worker-runs', 'heartbeats', 'cycles'):
         commands.add_parser(name)
+    job = commands.add_parser('job', help='Inspect or control one job')
+    job.add_argument('job_action', choices=['inspect','pause','resume','cancel','retry','verify'])
+    job.add_argument('id', type=int)
+    job.add_argument('--acknowledge-effects', action='store_true')
+    workspace = commands.add_parser('workspace', help='Inspect isolated task branches or explicitly archive/remove one')
+    workspace.add_argument('workspace_action', choices=['list','archive-and-remove'])
+    workspace.add_argument('--cycle', type=int)
+    trial = commands.add_parser('real-trials', help='Enqueue or report predefined real repository tasks')
+    trial.add_argument('trial_action', choices=['enqueue','report'])
+    trial.add_argument('--manifest', required=True)
+    trial.add_argument('--model')
     tracing = commands.add_parser('trace', help='Inspect structured lifecycle, memory, model and tool events')
     tracing.add_argument('--attempt', type=int)
     har = commands.add_parser('harness', help='Propose immutable configurations and evaluate them offline')
@@ -108,13 +126,26 @@ def backup(db, destination):
     path.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive creation prevents clobbering existing backups.
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    created = os.fstat(descriptor)
     os.close(descriptor)
-    target = sqlite3.connect(path)
+    target = None
     try:
+        target = sqlite3.connect(path)
         db.backup(target)
-    finally:
+    except BaseException:
+        # Preserve the backup error even if closing or removing the partial file fails.
+        if target is not None:
+            with contextlib.suppress(BaseException):
+                target.close()
+        with contextlib.suppress(OSError):
+            current = path.stat(follow_symlinks=False)
+            if (current.st_dev, current.st_ino) == (created.st_dev, created.st_ino):
+                path.unlink()
+        raise
+    else:
         target.close()
     return str(path)
+
 
 
 @contextlib.contextmanager
@@ -148,7 +179,8 @@ def prune(db, db_path, days, archive):
                 (time.time() - days * 86400,))]
             db.execute('CREATE TEMP TABLE purge_ids(id INTEGER PRIMARY KEY)')
             db.executemany('INSERT INTO purge_ids VALUES(?)', [(x,) for x in ids])
-            for table in ('traces', 'attempt_cycles', 'attempt_specs', 'contexts', 'checks', 'usage', 'evaluations', 'events', 'outcomes', 'attempts'):
+            db.execute('DELETE FROM checkpoints WHERE attempt_id IN (SELECT id FROM purge_ids)')
+            for table in ('memory_feedback', 'verification_runs', 'usage_integrity', 'artifact_revisions', 'artifacts', 'traces', 'attempt_cycles', 'attempt_specs', 'contexts', 'checks', 'usage', 'evaluations', 'events', 'outcomes', 'attempts'):
                 for op in ('UPDATE', 'DELETE'):
                     db.execute(f'DROP TRIGGER IF EXISTS immutable_{table}_{op}')
                 key = 'id' if table == 'attempts' else 'attempt_id'
@@ -219,6 +251,7 @@ def status(db):
     active = age is not None and age <= 90 and latest is not None and latest['stopped'] is None
     return {'queue': {row[0]: row[1] for row in db.execute('SELECT status,COUNT(*) FROM jobs GROUP BY status')},
             'latest_worker_run': dict(latest) if latest else None,
+            'lanes': {row['lane']:{'pid':row['pid'],'heartbeat_age_seconds':max(0,now-row['heartbeat']),'stopped':row['stopped']} for row in db.execute('SELECT r.* FROM worker_runs r WHERE r.id=(SELECT MAX(id) FROM worker_runs WHERE lane=r.lane)')},
             'heartbeat_samples': len(samples), 'observed_span_seconds': span,
             'largest_heartbeat_gap_seconds': max(gaps) if gaps else None,
             'latest_heartbeat_age_seconds': age, 'recent_heartbeat': active,
@@ -237,6 +270,12 @@ def dispatch(args, db, parser):
                 result = memory.add(db, args.scope, args.text, args.evidence, args.source_attempt, args.days, args.depends, args.reuse)
             elif action == 'revalidate':
                 result = memory.revalidate(db, args.id, args.actor, args.evidence, args.days)
+            elif action == 'feedback':
+                from .feedback import record
+                result = record(db, args.attempt, args.lesson, args.verdict, args.actor, args.evidence)
+            elif action == 'report':
+                from .feedback import report
+                result = report(db)
             elif action == 'list':
                 result = [dict(row) for row in db.execute('SELECT * FROM lessons ORDER BY id')]
             elif action == 'search':
@@ -247,6 +286,26 @@ def dispatch(args, db, parser):
         elif args.action in ('events', 'usage', 'contexts', 'checks', 'memory-events', 'worker-runs', 'heartbeats', 'cycles'):
             table = args.action.replace('-', '_')
             result = [dict(row) for row in db.execute(f'SELECT * FROM {table}')]
+        elif args.action == 'job':
+            from .durability import control
+            if args.job_action == 'inspect':
+                row = db.execute('SELECT * FROM jobs WHERE id=?',(args.id,)).fetchone()
+                if row is None:
+                    raise ValueError('Job does not exist')
+                result = dict(row)
+            else:
+                result = control(db,args.id,args.job_action,args.acknowledge_effects)
+        elif args.action == 'workspace':
+            from .workspaces import release
+            if args.workspace_action == 'list':
+                result = [dict(row) for row in db.execute('SELECT * FROM workspaces ORDER BY cycle_id')]
+            else:
+                if args.cycle is None:
+                    raise ValueError('--cycle required for archive-and-remove')
+                result = release(db,args.cycle)
+        elif args.action == 'real-trials':
+            from .trials import enqueue_trials, report_trials
+            result = enqueue_trials(db,args.manifest,args.model) if args.trial_action=='enqueue' else report_trials(db,args.manifest)
         elif args.action == 'trace':
             result = [dict(row) for row in db.execute('SELECT * FROM traces WHERE (? IS NULL OR attempt_id=?) ORDER BY id', (args.attempt, args.attempt))]
             for row in result:

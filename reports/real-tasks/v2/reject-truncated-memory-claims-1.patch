@@ -1,0 +1,75 @@
+diff --git a/always_on_agent/memory.py b/always_on_agent/memory.py
+index c63d6b7..48dfeeb 100644
+--- a/always_on_agent/memory.py
++++ b/always_on_agent/memory.py
+@@ -117,6 +117,10 @@ def revalidate(db, lesson_id, actor, evidence, days=30):
+ def add(db, scope, text, evidence, source_attempt=None, days=30, dependencies=None, reuse=None):
+     if not text.strip() or not evidence.strip() or not 0 < days <= 3650:
+         raise ValueError('Text, evidence, and a TTL of 0–3650 days are required')
++    if len(text) > 4000 or len(evidence) > 4000:
++        raise ValueError('Text and evidence cannot exceed 4000 characters')
++    if reuse is not None and len(reuse) > 2000:
++        raise ValueError('Reuse rationale cannot exceed 2000 characters')
+     if source_attempt is not None and db.execute('SELECT 1 FROM attempts WHERE id=?', (source_attempt,)).fetchone() is None:
+         raise ValueError('Source attempt does not exist')
+     scope = str(Path(scope).resolve())
+@@ -128,8 +132,8 @@ def add(db, scope, text, evidence, source_attempt=None, days=30, dependencies=No
+     now = time.time()
+     with db:
+         cursor = db.execute('''INSERT INTO lessons(scope,text,evidence,source_attempt,created,expires,revision,dependencies,fingerprints,reuse)
+-            VALUES(?,?,?,?,?,?,?,?,?,?)''', (scope, redact(text[:4000]), redact(evidence[:4000]), source_attempt, now, now + days * 86400, revision(scope),
+-            json.dumps(dependencies) if dependencies is not None else None, json.dumps(fingerprints) if fingerprints is not None else None, redact(reuse[:2000]) if reuse else None))
++            VALUES(?,?,?,?,?,?,?,?,?,?)''', (scope, redact(text), redact(evidence), source_attempt, now, now + days * 86400, revision(scope),
++            json.dumps(dependencies) if dependencies is not None else None, json.dumps(fingerprints) if fingerprints is not None else None, redact(reuse) if reuse else None))
+         db.execute('INSERT INTO memory_events(lesson_id,created,action,actor) VALUES(?,?,?,?)',
+                    (cursor.lastrowid, now, 'candidate', 'user'))
+     return cursor.lastrowid
+diff --git a/tests/test_memory.py b/tests/test_memory.py
+new file mode 100644
+index 0000000..24d010d
+--- /dev/null
++++ b/tests/test_memory.py
+@@ -0,0 +1,43 @@
++from pathlib import Path
++import tempfile
++import unittest
++
++from always_on_agent import memory
++from always_on_agent.cli import connect
++
++
++class MemoryAddBoundsTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.root = Path(self.tmp.name).resolve()
++        self.db = connect(self.root / 'jobs.db')
++
++    def tearDown(self):
++        self.db.close()
++        self.tmp.cleanup()
++
++    def test_exact_bounds_and_omitted_reuse_are_accepted(self):
++        ident = memory.add(self.db, self.root, 't' * 4000, 'e' * 4000, reuse='r' * 2000)
++        row = self.db.execute('SELECT text,evidence,reuse FROM lessons WHERE id=?', (ident,)).fetchone()
++        self.assertEqual((len(row['text']), len(row['evidence']), len(row['reuse'])), (4000, 4000, 2000))
++
++        ident = memory.add(self.db, self.root, 'lesson', 'evidence')
++        self.assertIsNone(self.db.execute('SELECT reuse FROM lessons WHERE id=?', (ident,)).fetchone()['reuse'])
++
++    def test_oversized_fields_are_rejected_without_candidate_write(self):
++        cases = (
++            {'text': 't' * 4001, 'evidence': 'evidence'},
++            {'text': 'lesson', 'evidence': 'e' * 4001},
++            {'text': 'lesson', 'evidence': 'evidence', 'reuse': 'r' * 2001},
++        )
++        for fields in cases:
++            with self.subTest(field=next(key for key, value in fields.items() if len(value) > 4000 or key == 'reuse')):
++                before = self.db.execute('SELECT COUNT(*) FROM lessons').fetchone()[0]
++                with self.assertRaises(ValueError):
++                    memory.add(self.db, self.root, **fields)
++                self.assertEqual(self.db.execute('SELECT COUNT(*) FROM lessons').fetchone()[0], before)
++                self.assertEqual(self.db.execute('SELECT COUNT(*) FROM memory_events').fetchone()[0], before)
++
++
++if __name__ == '__main__':
++    unittest.main()

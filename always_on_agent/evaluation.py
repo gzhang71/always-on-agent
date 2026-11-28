@@ -26,6 +26,7 @@ def schema(db):
             attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id),
             argv TEXT NOT NULL, started REAL NOT NULL, finished REAL NOT NULL,
             verdict TEXT NOT NULL, output TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS usage_integrity (attempt_id INTEGER PRIMARY KEY REFERENCES attempts(id), complete INTEGER NOT NULL, detail TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS usage (
             id INTEGER PRIMARY KEY, attempt_id INTEGER NOT NULL REFERENCES attempts(id),
             created REAL NOT NULL, source TEXT NOT NULL, input_tokens INTEGER,
@@ -35,12 +36,23 @@ def schema(db):
             attempt_id INTEGER NOT NULL REFERENCES attempts(id), created REAL NOT NULL,
             kind TEXT NOT NULL, detail TEXT NOT NULL);
     ''')
-    for table in ('heartbeats', 'attempt_specs', 'checks', 'usage', 'events', 'contexts', 'memory_events'):
+    if 'lane' not in {row[1] for row in db.execute('PRAGMA table_info(worker_runs)')}:
+        try:
+            db.execute("ALTER TABLE worker_runs ADD COLUMN lane TEXT NOT NULL DEFAULT 'legacy'")
+        except Exception:
+            if 'lane' not in {row[1] for row in db.execute('PRAGMA table_info(worker_runs)')}:
+                raise
+    db.commit()
+    for table in ('usage_integrity', 'heartbeats', 'attempt_specs', 'checks', 'usage', 'events', 'contexts', 'memory_events'):
         for op in ('UPDATE', 'DELETE'):
             db.execute(f"CREATE TRIGGER IF NOT EXISTS immutable_{table}_{op} BEFORE {op} ON {table} BEGIN SELECT RAISE(ABORT, 'history is append-only'); END")
 
 
 def receipt(db, attempt_id, source, cost_usd=None, **tokens):
+    if set(tokens)-{'input_tokens','cached_input_tokens','output_tokens'}:
+        raise ValueError('Unknown token receipt field')
+    if cost_usd is not None and (isinstance(cost_usd,bool) or not isinstance(cost_usd,(int,float))):
+        raise ValueError('Cost must be a numeric value, not a boolean')
     if not source.strip():
         raise ValueError('Usage source required')
     if db.execute('SELECT 1 FROM attempts WHERE id=?', (attempt_id,)).fetchone() is None:
@@ -51,13 +63,21 @@ def receipt(db, attempt_id, source, cost_usd=None, **tokens):
         if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
             raise ValueError('Token counts must be nonnegative integers')
     with db:
-        db.execute('''INSERT INTO usage(attempt_id,created,source,input_tokens,cached_input_tokens,output_tokens,cost_usd)
-            VALUES(?,?,?,?,?,?,?)''', (attempt_id, time.time(), source,
-            tokens.get('input_tokens'), tokens.get('cached_input_tokens'), tokens.get('output_tokens'), cost_usd))
+        cursor = db.execute('''INSERT INTO usage(attempt_id,created,source,input_tokens,cached_input_tokens,output_tokens,cost_usd)
+            SELECT ?,?,?,?,?,?,?
+            WHERE ? IS NULL OR NOT EXISTS (
+                SELECT 1 FROM usage WHERE attempt_id=? AND source=? AND cost_usd IS NOT NULL
+            )''', (attempt_id, time.time(), source,
+            tokens.get('input_tokens'), tokens.get('cached_input_tokens'), tokens.get('output_tokens'), cost_usd,
+            cost_usd, attempt_id, source))
+        if cursor.rowcount == 0:
+            raise ValueError('Cost receipt already recorded for attempt and source')
 
 
-def parse_usage(db, attempt_id, stream):
+
+def parse_usage(db, attempt_id, stream, include_usage=True, require_complete=False):
     # Ignore unknown event types. No price inference: provider/model billing varies.
+    complete = False
     for line in stream:
         try:
             event = json.loads(line)
@@ -65,6 +85,12 @@ def parse_usage(db, attempt_id, stream):
             continue
         if not isinstance(event, dict):
             continue
+        if event.get('type') == 'agent.usage_complete':
+            complete = event.get('complete') is True
+        if event.get('type') == 'agent.output_truncated':
+            from .lifecycle import trace
+            with db:
+                trace(db, attempt_id, 'output', 'truncated', {'dropped_bytes':event.get('dropped_bytes')})
         if event.get('type') in ('item.started', 'item.completed'):
             item = event.get('item', {})
             if isinstance(item, dict):
@@ -78,7 +104,7 @@ def parse_usage(db, attempt_id, stream):
             from .lifecycle import trace
             with db:
                 trace(db, attempt_id, 'model', event['type'], {'error': str(event.get('error', event.get('message', '')))[:3000]})
-        if event.get('type') != 'turn.completed':
+        if not include_usage or event.get('type') != 'turn.completed':
             continue
         usage = event.get('usage', {})
         if not isinstance(usage, dict):
@@ -91,6 +117,10 @@ def parse_usage(db, attempt_id, stream):
         except ValueError:
             continue
 
+    if require_complete:
+        with db:
+            db.execute('INSERT INTO usage_integrity VALUES(?,?,?)', (attempt_id, int(complete), 'Independent receipt channel'))
+
 
 def transition(db, job, error):
     previous = db.execute('SELECT kind FROM events WHERE job_id=? ORDER BY id DESC LIMIT 1', (job['id'],)).fetchone()
@@ -102,8 +132,8 @@ def transition(db, job, error):
                (job['id'], job['attempt_id'], time.time(), kind, redact(str(error or 'Job succeeded after failure')[-2000:])))
 
 
-def notify(db, after=0):
-    events = [dict(row) for row in db.execute('SELECT * FROM events WHERE id>? ORDER BY id', (after,))]
+def notify(db, after=0, lane="all"):
+    events = [dict(row) for row in db.execute("SELECT e.* FROM events e JOIN jobs j ON j.id=e.job_id WHERE e.id>? AND (?='all' OR (?='monitor' AND j.kind='http') OR (?='work' AND j.kind!='http')) ORDER BY e.id", (after, lane, lane, lane))]
     for event in events:
         logging.getLogger('agent').warning('Job %s %s: %s', event['job_id'], event['kind'], event['detail'])
         if os.environ.get('ALWAYS_ON_AGENT_NOTIFY') == '1' and sys.platform == 'darwin':

@@ -11,7 +11,12 @@ from . import harness, lifecycle
 
 
 def decide(cases):
-    if not isinstance(cases, list) or any(not isinstance(c, dict) or c.get('split') not in ('development', 'heldout') or c.get('variant') not in ('baseline', 'candidate') or not isinstance(c.get('task'), str) or c.get('verdict') not in ('accepted', 'rejected', 'inconclusive', None) or type(c.get('reported_tokens')) is not int or c['reported_tokens'] < 0 for c in cases):
+    if not isinstance(cases, list) or any(not isinstance(c, dict) or c.get('split') not in ('development', 'heldout') or c.get('variant') not in ('baseline', 'candidate') or not isinstance(c.get('task'), str) or c.get('verdict') not in ('accepted', 'rejected', 'inconclusive', None) or type(c.get('reported_tokens')) is not int or c['reported_tokens'] < 0 or type(c.get('usage_known')) is not bool for c in cases):
+        return {'eligible': False, 'reason': 'Malformed evaluation cases'}
+    task_splits = {}
+    for case in cases:
+        task_splits.setdefault(case['task'], set()).add(case['split'])
+    if any(len(splits) != 1 for splits in task_splits.values()):
         return {'eligible': False, 'reason': 'Malformed evaluation cases'}
     if not cases or any(case.get('verdict') == 'inconclusive' or case.get('verdict') is None and case.get('execution_status') != 'failed' for case in cases):
         return {'eligible': False, 'reason': 'Incomplete or inconclusive evaluation'}
@@ -44,6 +49,7 @@ def decide(cases):
             'limits': 'One run per condition is a screening result, not statistical proof. Explicit review is required before adoption.'}
 
 
+
 def load_manifest(path):
     raw = Path(path).read_bytes()
     if len(raw) > 1_000_000:
@@ -54,21 +60,29 @@ def load_manifest(path):
         raise ValueError('Manifest needs 2–16 tasks and both development/heldout splits')
     identifiers = set()
     for task in tasks:
+        lessons = task.get('lessons', []) if isinstance(task, dict) else None
         if (not isinstance(task, dict) or not isinstance(task.get('id'), str) or task['id'] in identifiers
                 or not task['id'].replace('-', '').replace('_', '').isalnum()
                 or task.get('split') not in ('development', 'heldout')
                 or not isinstance(task.get('prompt'), str) or not task['prompt'].strip()
                 or not isinstance(task.get('files'), dict) or not task['files']
                 or not isinstance(task.get('check'), list) or not task['check']
-                or not all(isinstance(x, str) for x in task['check'])):
+                or not all(isinstance(x, str) for x in task['check']) or not task['check'][0].strip()
+                or not isinstance(lessons, list)
+                or not all(isinstance(lesson, dict)
+                           and isinstance(lesson.get('text'), str) and lesson['text'].strip()
+                           and isinstance(lesson.get('evidence'), str) and lesson['evidence'].strip()
+                           for lesson in lessons)):
             raise ValueError('Invalid fixture definition')
         identifiers.add(task['id'])
         for name, content in task['files'].items():
-            if Path(name).is_absolute() or '..' in Path(name).parts or '.git' in Path(name).parts or not isinstance(content, str):
+            if (not isinstance(name, str) or Path(name) == Path('.') or Path(name).is_absolute()
+                    or '..' in Path(name).parts or '.git' in Path(name).parts or not isinstance(content, str)):
                 raise ValueError('Fixture files must be relative, non-Git paths and string contents')
     if {task['split'] for task in tasks} != {'development', 'heldout'}:
         raise ValueError('Both development and heldout splits are required')
     return manifest, hashlib.sha256(raw).hexdigest()
+
 
 
 def pilot(source_db, args):
@@ -123,7 +137,7 @@ def pilot(source_db, args):
                     lesson_id = memory.add(db, repo, lesson['text'], lesson['evidence'], days=1)
                     memory.change(db, lesson_id, 'approve', 'pilot-fixture')
                 check = [part.replace('{workspace}', str(repo)).replace('{python}', sys.executable) for part in task['check']]
-                enqueue(db, 'codex', {'prompt': task['prompt'], 'model': args.model,
+                enqueue(db, 'codex', {'isolate': False, 'prompt': task['prompt'], 'model': args.model,
                         'sandbox': 'workspace-write', 'harness_id': versions[variant],
                         'check': check, 'check_timeout': 10, 'repairs': 0,
                         'task_timeout': min(args.timeout + 10, remaining), 'no_memory': not bool(task.get('lessons'))},

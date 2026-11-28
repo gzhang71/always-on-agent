@@ -10,10 +10,10 @@ The user has not yet specified a final OKR. The objective and targets below are 
 
 | Key result | Proposed acceptance target | Current evidence / gap |
 | --- | --- | --- |
-| KR1: Reliable operation | Complete a 7-day supervised run on an always-awake host; recover from 3 injected worker crashes within 60 seconds each, with no lost queued jobs. | launchd service installed; 3 supervised SIGKILL restart trials passed (0.33–5.38 seconds). Heartbeat observation is running; 7 days not yet measured. |
-| KR2: Useful coding outcomes | Complete 5 real coding tasks; each produces a reviewable change and passes its relevant checks. Record human interventions and failures. | 12/12 synthetic coding fixtures accepted in each of two conditions, with saved diffs. Five real project task outcomes remain pending. |
-| KR3: Actionable monitoring | Monitor 2 endpoints for 24 hours; detect 3 injected outages within the configured check interval plus retry budget and timeout; record recovery. | Two localhost endpoints passed bounded outage/recovery probes. A 24-hour controlled run is active; external service monitoring remains unvalidated. |
-| KR4: Controlled execution | Demonstrate retry exhaustion, timeout, graceful stop, and crash recovery; document duplicate-execution behavior and permission boundaries. | 25 tests pass, including real crashes, retry exhaustion, timeout, graceful stop, and SIGTERM-resistant child cleanup. Process groups are not adversarial containment. |
+| KR1: Reliable operation | Complete a 7-day supervised run on an always-awake host; recover from 3 injected worker crashes within 60 seconds each, with no lost queued jobs. | launchd service installed; restart and stage-recovery trials pass. Seven-day target remains unmet; heartbeat history contains gaps. |
+| KR2: Useful coding outcomes | Complete 5 real coding tasks; each produces a reviewable change and passes its relevant checks. Record human interventions and failures. | Ten self-repository tasks evaluated: eight model executions/checks passed, two quota-limited runs needed local completion. Integrated checks pass; human productivity and billing are unmeasured. |
+| KR3: Actionable monitoring | Monitor 2 endpoints for 24 hours; detect 3 injected outages within the configured check interval plus retry budget and timeout; record recovery. | The controlled 24-hour two-endpoint run passed with 3,370 checks; external service availability remains unvalidated. |
+| KR4: Controlled execution | Demonstrate retry exhaustion, timeout, graceful stop, and crash recovery; document duplicate-execution behavior and permission boundaries. | 89 tests pass, including verification-only recovery after an actual worker kill, uncertain-effect review, job controls, isolated patches, and monitoring under a busy work lane. |
 
 ## Milestone scoreboard
 
@@ -22,8 +22,8 @@ The user has not yet specified a final OKR. The objective and targets below are 
 | ID | Milestone | Contributes to | Status | Acceptance evidence needed |
 | --- | --- | --- | --- | --- |
 | M01 | Durable local worker foundation | KR1, KR4 | Validated locally | Unit/integration suite plus supervised restart evidence; long-run reliability remains separate. |
-| M02 | AI coding task adapter | KR2 | Synthetic validation passed | 24 accepted fixture executions with saved diffs; real project task evidence remains pending. |
-| M03 | Recurring HTTP monitoring | KR3 | Bounded live validation passed | Failure/recovery captured on controlled localhost endpoints; 24-hour run active. |
+| M02 | AI coding task adapter | KR2 | Initial real-repository trials recorded | Eight checked model completions and two local recoveries, with preserved failures and patches; broader workloads remain open. |
+| M03 | Recurring HTTP monitoring | KR3 | Controlled 24-hour validation passed | Two localhost endpoints and three injected outages; external network/services are outside this result. |
 | M04 | Supervised always-on operation | KR1 | Deployed; observation running | launchd installed and 3 restarts verified; 7-day target remains pending and requires an awake host. |
 | M05 | Operational controls and visibility | KR3, KR4 | Local validation passed | Shutdown/cleanup and durable transition events verified; desktop notification UI not verified. |
 | M06 | Final OKR evaluation | KR1–KR4 | Partial evaluation recorded | Synthetic benchmark and local probes recorded; long runs and real workload outcomes remain open. |
@@ -106,16 +106,34 @@ The user has not yet specified a final OKR. The objective and targets below are 
 
 **Operational limits:** Token enforcement occurs between opaque CLI executions and cannot cap tokens during an internal generation. Checker classification relies on its declared exit-code contract. Protect acceptance logic outside the writable workspace or declare its file dependencies. Long-run monitoring/uptime and real-workload targets remain separate from these local results. See [memory policy](MEMORY.md) and [harness operations](HARNESS.md).
 
+## 2026-11-28 — Isolated real work, stage recovery, and workflow documentation
+
+**Milestones:** M01–M06; this does not complete the final OKR.
+
+**Implemented:** Default Git worktrees and retained patch artifacts for coding tasks; committed-input pinning; durable execution/verification checkpoints and verification receipts; submission-key deduplication; stable downstream operation keys; explicit safe-replay policies; pause/resume/cancel and acknowledged retry/verification controls; distinct `completed_unverified` and `needs_review` states; dedicated HTTP capacity; bounded head/tail diagnostics with independent usage capture; memory usefulness feedback; kind-filtered metrics; and real-task manifests/reports.
+
+**Validation:** All **89 tests pass**. A real worker kill during verification resumes the checker on the same attempt while the execution-effect counter remains exactly one. A live HTTP check progresses while the general lane is occupied. Existing migrations, budgets, process cleanup, acceptance guards and retention checks pass. The updated background service also passes a bounded deployment smoke check.
+
+**Real work:** [Ten self-repository tasks](reports/real-task-results.json) covered billing deduplication, backup cleanup, memory budget/fidelity, query indexes, pilot/benchmark validation and public API guards. Eight model executions passed fixed independent checks. Provider quota interrupted task 9 after a partial patch and blocked task 10 at startup; local review/completion recovered those changes. Execution failures remain recorded. All [ten integrated oracles](reports/real-task-integrated-checks.json) pass. One generated validator received a compatibility refinement during review. Reviewer `codex-review` is agent review, not a claim of human review or zero intervention cost.
+
+**Long run:** The [24-hour controlled monitoring report](reports/monitor-24h.json) passed with 3,370 checks. This measures localhost experiment behavior, not external service uptime. The seven-day heartbeat target remains unmet and the observed history has gaps.
+
+**Documentation:** README now contains a visually inspected [workflow SVG](docs/diagrams/agent-workflow.svg), [PNG preview](docs/diagrams/agent-workflow.png), and [editable Excalidraw scene](docs/diagrams/agent-workflow.excalidraw). [OPERATIONS.md](OPERATIONS.md) explains the new guarantees and boundaries.
+
+**Decision:** Keep explicit operator review for uncertain effects and partial-provider failures. Do not turn ten accepted final changes into a claim of ten autonomous successes. Keep the baseline harness: there is still no measured general benefit from automatic harness expansion or additional memory.
+
 ## Experiment backlog
 
 | ID | Hypothesis | Procedure and measurement | Pass criterion | Status |
 | --- | --- | --- | --- | --- |
 | E01 | The supervisor restores useful work after a worker crash. | On a selected always-awake host, queue harmless idempotent jobs, kill the worker 3 times, record restart latency and every job outcome. Then run for 7 days. | Meets KR1; report duplicate attempts explicitly. | Partial: 3 supervised restarts passed; heartbeat observation running |
-| E02 | The coding adapter produces useful, reviewable results. | Run 5 bounded tasks in a test repository; save prompts, diffs, check results, duration, and intervention count. | Meets KR2; failures remain in the record. | Synthetic precursor passed; real project tasks not run |
-| E03 | Recurring checks detect and recover from outages. | Monitor 2 controlled HTTP endpoints for 24 hours; inject 3 outages; record outage, detection, and recovery timestamps. | Meets KR3; account for the single-worker queue and long coding jobs when evaluating latency. | Bounded probe passed; 24-hour controlled run active |
+| E02 | The coding adapter produces useful, reviewable results. | Run 5 bounded tasks in a test repository; save prompts, diffs, check results, duration, and intervention count. | Meets KR2; failures remain in the record. | Ten real self-repository tasks recorded; eight checked model completions, two local recoveries |
+| E03 | Recurring checks detect and recover from outages. | Monitor 2 controlled HTTP endpoints for 24 hours; inject 3 outages; record outage, detection, and recovery timestamps. | Meets KR3; account for the single-worker queue and long coding jobs when evaluating latency. | Controlled 24-hour run passed; external-service evaluation remains open |
 | E04 | Shutdown contains running commands and preserves queued work. | Interrupt an active command with child processes; verify all processes stop and untouched jobs remain queued. Restart and inspect interrupted-job handling. | No surviving job processes; queued jobs retained; duplicate risk documented. | Passed for ordinary process groups, including a SIGTERM-resistant child |
 | E05 | Relevant memory improves coding outcomes or reduces effort. | Run matched tasks with memory off/on; retain contexts, checks, usage, and diffs. | Higher accepted outcomes or lower measured effort without more errors. | First synthetic comparison: no quality gain; broader effectiveness inconclusive |
 | E06 | A bounded harness change improves outcomes or token efficiency on held-out tasks without regressions. | Run fixed fixtures under pinned baseline/candidate versions, retain traces and compare independent checks. | Held-out acceptance gain or >=10% total and held-out token reduction, no task-level regression, then explicit review. | Initial 8-rollout synthetic pilot: no gain; baseline retained |
+| E07 | Recovery can resume verification without repeating completed execution. | Kill a worker during a blocking checker; restart and inspect effect count, attempt identity and verification receipt. | Effect count remains one and the same attempt reaches a checked result. | Passed in actual process integration test |
+| E08 | Useful real repository changes can be produced and reviewed. | Execute fixed manifests in isolated worktrees; preserve failures, patches, check results and review interventions. | Record all outcomes and integrate only validated changes. | Ten final changes validated; eight automatic model/check completions and two local recoveries |
 
 ## Entry template
 
