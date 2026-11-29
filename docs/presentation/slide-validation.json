@@ -1,21 +1,16 @@
 {
   "date": "2026-11-28",
-  "format": "Self-contained HTML, default slide mode plus reading view",
-  "desktopSlides": 42,
-  "portraitSlides": 81,
-  "geometryChecks": [
-    "One visible slide",
-    "Content width and height within canvas",
-    "Canvas within viewport",
-    "No page scrolling in slide mode"
-  ],
+  "desktopSlides": 18,
+  "portraitSlides": 18,
+  "componentReferences": 23,
+  "groupedDeepDives": 8,
   "viewports": [
     {
       "viewport": {
         "width": 1440,
         "height": 960
       },
-      "slides": 42,
+      "slides": 18,
       "failures": []
     },
     {
@@ -23,7 +18,7 @@
         "width": 1366,
         "height": 768
       },
-      "slides": 42,
+      "slides": 18,
       "failures": []
     },
     {
@@ -31,7 +26,7 @@
         "width": 1280,
         "height": 720
       },
-      "slides": 42,
+      "slides": 18,
       "failures": []
     },
     {
@@ -39,7 +34,7 @@
         "width": 390,
         "height": 844
       },
-      "slides": 81,
+      "slides": 18,
       "failures": []
     },
     {
@@ -47,7 +42,7 @@
         "width": 677,
         "height": 989
       },
-      "slides": 81,
+      "slides": 18,
       "failures": []
     },
     {
@@ -55,81 +50,101 @@
         "width": 768,
         "height": 1024
       },
-      "slides": 81,
+      "slides": 18,
       "failures": []
     }
-  ],
-  "interactionChecks": [
-    "Chapter navigation and keyboard controls",
-    "Contents dialog and Escape",
-    "All four workflow scenarios",
-    "Architecture-to-component links",
-    "Both component-directory pages",
-    "Component continuity on portrait/desktop resize",
-    "Reading-view switch and mobile component selection"
-  ],
-  "consoleErrors": [],
-  "limitations": [
-    "Browser QA used localhost; in-app policy blocks direct file URLs.",
-    "Preview environment denied a fullscreen request; fallback preserves fitted slides.",
-    "Print pagination and touch swipe gestures were not browser-verified."
   ],
   "scenarioGeometry": [
     {
       "contentHeight": 720,
       "fits": true,
       "height": 720,
-      "key": "workflow",
-      "scenario": "success"
+      "scenario": "success",
+      "viewport": [
+        1440,
+        960
+      ]
     },
     {
       "contentHeight": 720,
       "fits": true,
       "height": 720,
-      "key": "workflow",
-      "scenario": "reject"
+      "scenario": "reject",
+      "viewport": [
+        1440,
+        960
+      ]
     },
     {
       "contentHeight": 720,
       "fits": true,
       "height": 720,
-      "key": "workflow",
-      "scenario": "crash"
+      "scenario": "crash",
+      "viewport": [
+        1440,
+        960
+      ]
     },
     {
       "contentHeight": 720,
       "fits": true,
       "height": 720,
-      "key": "workflow",
-      "scenario": "quota"
+      "scenario": "quota",
+      "viewport": [
+        1440,
+        960
+      ]
     },
     {
       "contentHeight": 800,
       "fits": true,
       "height": 800,
-      "key": "workflow-decisions",
-      "scenario": "success"
+      "scenario": "success",
+      "viewport": [
+        390,
+        844
+      ]
     },
     {
       "contentHeight": 800,
       "fits": true,
       "height": 800,
-      "key": "workflow-decisions",
-      "scenario": "reject"
+      "scenario": "reject",
+      "viewport": [
+        390,
+        844
+      ]
     },
     {
       "contentHeight": 800,
       "fits": true,
       "height": 800,
-      "key": "workflow-decisions",
-      "scenario": "crash"
+      "scenario": "crash",
+      "viewport": [
+        390,
+        844
+      ]
     },
     {
       "contentHeight": 800,
       "fits": true,
       "height": 800,
-      "key": "workflow-decisions",
-      "scenario": "quota"
+      "scenario": "quota",
+      "viewport": [
+        390,
+        844
+      ]
     }
+  ],
+  "interactionChecks": [
+    "Contents and keyboard navigation",
+    "Architecture links route to grouped deep dives",
+    "Full reference opens matching reading-view component",
+    "Legacy per-component hashes resolve to grouped slides"
+  ],
+  "consoleErrors": [],
+  "limitations": [
+    "Browser QA used localhost; direct file URLs are blocked by preview policy.",
+    "Print pagination, touch swipe, and fullscreen were not retested for this content-only consolidation."
   ]
 }

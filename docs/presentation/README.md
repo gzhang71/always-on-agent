@@ -6,14 +6,18 @@ The file contains its own styles, scripts, vector-like diagrams, favicon, and co
 
 ## Slides and layout
 
-- **42 landscape slides**, including a separate slide for every one of the 23 components.
-- **81 portrait slides** on narrow/tall screens. Dense topics and component deep dives split into shorter pages, preserving readable type instead of squeezing a widescreen deck onto a phone.
-- A 1280 × 720 landscape canvas or 440 × 800 portrait canvas scales uniformly inside the available stage. Resize handling preserves the current slide or its corresponding topic/component when layouts change.
-- Dense highlights, architecture, memory, recovery, harness, evidence, and getting-started content have separate slides.
-- A dark presentation stage, forest/lime palette, framed slides, stronger typography, architecture routing diagrams, and restrained transitions give the deck a consistent visual system. Reduced-motion preferences disable slide animations.
-- Reading view retains the original continuous document with all component details. Print uses that complete reading document, not the currently selected slide.
+The deck has **18 slides on desktop and portrait screens**, with the same order and no extra slide appendix. The 23 component references are consolidated into eight themed deep dives rather than one or two slides per component.
 
-The content covers goals/proposed OKR, highlights, workflow, architecture, every runtime/experiment module, memory policy, recovery, harness evaluation, measured progress, and getting started. Implementation/evidence links remain pinned to runtime snapshot `da9b0ce`, dated 28 November 2026. The numbers are historical observations, not live status.
+| Slides | Content |
+| --- | --- |
+| 1–5 | Idea, goal, highlights, workflow, architecture |
+| 6–10 | Control/persistence; execution/providers; isolation/capture; verification/delivery; memory |
+| 11–14 | Recovery; harness improvement; evaluation; operational experiments |
+| 15–18 | Measured results; remaining gaps; quick start; source links |
+
+The 1280 × 720 landscape or 440 × 800 portrait canvas still fits uniformly inside the viewport. Portrait copy is concentrated without adding pages. Grouped slides retain the component responsibilities and key boundaries; **Full reference / Reference** opens the corresponding detailed entry in Reading view. All 23 full entries remain available offline, and print includes the complete reading document.
+
+The dark stage, forest/lime palette, framed slides, typography, contents navigation, transitions, and reduced-motion behavior are preserved. The historical implementation/evidence snapshot remains `da9b0ce`, dated 28 November 2026. The evidence numbers are observations, not live status.
 
 ## Controls
 
@@ -25,7 +29,8 @@ The content covers goals/proposed OKR, highlights, workflow, architecture, every
 | Home / End | First / last slide. |
 | Contents | Open the contents list; choose any slide. |
 | Chapter picker | Jump to the first slide of a topic; shown where header space permits. |
-| Component directory / architecture cards | Jump directly to a component's deep dive. |
+| Architecture cards | Jump to the corresponding grouped deep dive. |
+| Full reference / Reference | Open the relevant full component entry in Reading view. |
 | Reading view / Read | Switch to the continuous document. |
 | F | Toggle slide / reading view outside text-entry controls. |
 | Escape | Close Contents first; otherwise leave slide mode. |
@@ -48,14 +53,15 @@ Open `http://127.0.0.1:8000`; stop the server when finished. The runtime worker 
 
 ## Validation
 
-[slide-validation.json](slide-validation.json) records the browser checks:
+[slide-validation.json](slide-validation.json) records the current browser checks:
 
-- **369 slide/viewport checks** across 1440 × 960, 1366 × 768, 1280 × 720, 390 × 844, 677 × 989, and 768 × 1024.
-- Every checked slide had exactly one visible slide, content within its canvas, a canvas within the viewport, and no page scroll in slide mode.
-- All four workflow states also fit on both desktop and portrait decision slides.
-- Contents/Escape, keyboard navigation, chapter controls, architecture links, both component-directory pages, responsive component continuity, reading view, and mobile component selection were exercised.
-- JavaScript syntax, unique IDs, internal anchors, all 23 source-module links, and absence of external page assets passed structural checks.
-- The preview environment denied a fullscreen request; the UI handled it gracefully and retained the fitted deck. Fullscreen availability depends on the browser/embedding environment.
-- Browser QA used localhost because the in-app browser policy disallows direct `file://` navigation. Direct file loading and printed pagination were not browser-verified.
+- Exactly **18 slides in all six viewports**: 1440 × 960, 1366 × 768, 1280 × 720, 390 × 844, 677 × 989, and 768 × 1024.
+- **108 slide/viewport checks** passed: one visible slide, no canvas/content overflow, and no page scrolling in slide mode.
+- All four workflow states fit on desktop and portrait screens.
+- Architecture-to-group navigation, full-reference handoff to the matching reading entry, contents/keyboard navigation, and legacy component hashes passed interaction checks.
+- JavaScript syntax, unique IDs, internal anchors, all 23 source-module links, and self-contained assets passed structural checks.
+- Browser QA used localhost; direct `file://` navigation is blocked by the in-app preview policy. Printed pagination, fullscreen, and touch gestures were not retested in this content-consolidation change.
 
-Retained screenshots: [opening slide](preview.jpg), [workflow slide](workflow-preview.jpg), and [portrait decision slide](mobile-preview.jpg). The HTML does not load these images.
+The earlier 42/81-slide validation is retained separately in [the archived report](../../reports/presentation-validation-42-slides.json).
+
+Screenshots: [opening slide](preview.jpg), [grouped deep dive](grouped-preview.jpg), [workflow](workflow-preview.jpg), and [portrait grouped deep dive](mobile-preview.jpg). The HTML does not load these images.
