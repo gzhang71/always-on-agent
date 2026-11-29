@@ -1,0 +1,150 @@
+{
+  "date": "2026-11-28",
+  "desktopSlides": 18,
+  "portraitSlides": 18,
+  "componentReferences": 23,
+  "groupedDeepDives": 8,
+  "viewports": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 960
+      },
+      "slides": 18,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "slides": 18,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "slides": 18,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "slides": 18,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 677,
+        "height": 989
+      },
+      "slides": 18,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "slides": 18,
+      "failures": []
+    }
+  ],
+  "scenarioGeometry": [
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "scenario": "success",
+      "viewport": [
+        1440,
+        960
+      ]
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "scenario": "reject",
+      "viewport": [
+        1440,
+        960
+      ]
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "scenario": "crash",
+      "viewport": [
+        1440,
+        960
+      ]
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "scenario": "quota",
+      "viewport": [
+        1440,
+        960
+      ]
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "scenario": "success",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "scenario": "reject",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "scenario": "crash",
+      "viewport": [
+        390,
+        844
+      ]
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "scenario": "quota",
+      "viewport": [
+        390,
+        844
+      ]
+    }
+  ],
+  "interactionChecks": [
+    "Contents and keyboard navigation",
+    "Architecture links route to grouped deep dives",
+    "Full reference opens matching reading-view component",
+    "Legacy per-component hashes resolve to grouped slides"
+  ],
+  "consoleErrors": [],
+  "limitations": [
+    "Browser QA used localhost; direct file URLs are blocked by preview policy.",
+    "Print pagination, touch swipe, and fullscreen were not retested for this content-only consolidation."
+  ]
+}

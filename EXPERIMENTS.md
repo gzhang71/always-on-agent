@@ -186,9 +186,19 @@ need human review, especially without an `allowed_paths` or regression declarati
 
 **Change:** Reduced the 42-slide landscape / 81-slide portrait deck to **18 slides in both layouts**. Consolidated 23 individual component pages into eight themed deep dives covering control/persistence, execution/providers, isolation/capture, verification/delivery, memory, harness, evaluation, and experiments. Merged overlapping overview and evidence pages. Full component references remain in the reading document, accessible from grouped slides.
 
-**Evidence:** [Current validation](docs/presentation/slide-validation.json) confirms 18 slides in six viewport sizes and 108 passing slide/viewport checks without overflow or page scrolling. All four workflow states fit on desktop and portrait screens. Architecture links, grouped-to-full-reference navigation, contents, keyboard navigation, and legacy component bookmarks passed. [Grouped slide preview](docs/presentation/grouped-preview.jpg).
+**Evidence:** [Archived validation](reports/presentation-validation-18-slides.json) confirms 18 slides in six viewport sizes and 108 passing slide/viewport checks without overflow or page scrolling. All four workflow states fit on desktop and portrait screens. Architecture links, grouped-to-full-reference navigation, contents, keyboard navigation, and legacy component bookmarks passed. [Grouped slide preview](docs/presentation/grouped-preview.jpg).
 
 **Decision:** Keep a concise briefing under 20 pages; retain detailed documentation outside the deck. The [previous validation report](reports/presentation-validation-42-slides.json) is preserved. Runtime code and historical effectiveness claims are unchanged.
+
+
+
+## 2026-11-29 — Final slide: where to use the agent
+
+**Change:** Added a concluding practical-applications page covering bounded repository maintenance, recurring local command workflows, and dedicated HTTP health monitoring. Included the same page in Reading view and chapter navigation. The deck now has 19 slides in both layouts, preserving the under-20-page constraint.
+
+**Evidence:** [Validation report](docs/presentation/slide-validation.json) records 114 passing slide/viewport checks across six sizes, final-page navigation, and disabled Next at slide 19. [Desktop preview](docs/presentation/use-cases-preview.jpg) and [portrait preview](docs/presentation/use-cases-mobile-preview.jpg). JavaScript syntax, unique IDs, anchors, and source coverage passed static checks. Previous 18-slide interaction evidence is retained separately.
+
+**Limits:** Use cases describe existing capabilities, not additional live-workload validation. Runtime behavior and historical effectiveness claims are unchanged.
 
 
 ## Experiment backlog

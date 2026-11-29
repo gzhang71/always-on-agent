@@ -6,7 +6,7 @@ The file contains its own styles, scripts, vector-like diagrams, favicon, and co
 
 ## Slides and layout
 
-The deck has **18 slides on desktop and portrait screens**, with the same order and no extra slide appendix. The 23 component references are consolidated into eight themed deep dives rather than one or two slides per component.
+The deck has **19 slides on desktop and portrait screens**, with the same order and no extra slide appendix. The 23 component references are consolidated into eight themed deep dives rather than one or two slides per component.
 
 | Slides | Content |
 | --- | --- |
@@ -14,6 +14,7 @@ The deck has **18 slides on desktop and portrait screens**, with the same order 
 | 6–10 | Control/persistence; execution/providers; isolation/capture; verification/delivery; memory |
 | 11–14 | Recovery; harness improvement; evaluation; operational experiments |
 | 15–18 | Measured results; remaining gaps; quick start; source links |
+| 19 | Where to use it: repository maintenance, recurring local workflows, and service health checks |
 
 The 1280 × 720 landscape or 440 × 800 portrait canvas still fits uniformly inside the viewport. Portrait copy is concentrated without adding pages. Grouped slides retain the component responsibilities and key boundaries; **Full reference / Reference** opens the corresponding detailed entry in Reading view. All 23 full entries remain available offline, and print includes the complete reading document.
 
@@ -55,13 +56,13 @@ Open `http://127.0.0.1:8000`; stop the server when finished. The runtime worker 
 
 [slide-validation.json](slide-validation.json) records the current browser checks:
 
-- Exactly **18 slides in all six viewports**: 1440 × 960, 1366 × 768, 1280 × 720, 390 × 844, 677 × 989, and 768 × 1024.
-- **108 slide/viewport checks** passed: one visible slide, no canvas/content overflow, and no page scrolling in slide mode.
-- All four workflow states fit on desktop and portrait screens.
-- Architecture-to-group navigation, full-reference handoff to the matching reading entry, contents/keyboard navigation, and legacy component hashes passed interaction checks.
+- Exactly **19 slides in all six viewports**: 1440 × 960, 1366 × 768, 1280 × 720, 390 × 844, 677 × 989, and 768 × 1024.
+- **114 slide/viewport checks** passed: one visible slide, no canvas/content overflow, and no page scrolling in slide mode.
+- The new final slide fits on desktop, phone, and tablet. End and Contents reach it, and Next is disabled on slide 19.
+- Architecture navigation still reaches the grouped verification slide. Prior workflow-state, full-reference, keyboard, and bookmark checks are preserved in the [18-slide validation report](../../reports/presentation-validation-18-slides.json).
 - JavaScript syntax, unique IDs, internal anchors, all 23 source-module links, and self-contained assets passed structural checks.
-- Browser QA used localhost; direct `file://` navigation is blocked by the in-app preview policy. Printed pagination, fullscreen, and touch gestures were not retested in this content-consolidation change.
+- Browser QA used localhost; direct `file://` navigation is blocked by the in-app preview policy. Unchanged workflow scenarios, printed pagination, fullscreen, and touch gestures were not retested for this added page.
 
 The earlier 42/81-slide validation is retained separately in [the archived report](../../reports/presentation-validation-42-slides.json).
 
-Screenshots: [opening slide](preview.jpg), [grouped deep dive](grouped-preview.jpg), [workflow](workflow-preview.jpg), and [portrait grouped deep dive](mobile-preview.jpg). The HTML does not load these images.
+Screenshots: [opening slide](preview.jpg), [grouped deep dive](grouped-preview.jpg), [workflow](workflow-preview.jpg), and [portrait grouped deep dive](mobile-preview.jpg). New final-slide previews: [desktop](use-cases-preview.jpg) and [portrait](use-cases-mobile-preview.jpg). The HTML does not load these images.
