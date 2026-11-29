@@ -6,7 +6,7 @@ A durable local worker for commands, AI coding tasks, and HTTP monitoring. Pytho
 
 ## Repository presentation
 
-[Open the standalone HTML presentation](docs/presentation/index.html) for an interactive walkthrough of the goals, highlights, workflow, architecture, and 23 component deep dives. Download or open `docs/presentation/index.html` in a browser; it works without a build or external assets. [Presentation controls and preview instructions](docs/presentation/README.md).
+[Open the standalone HTML slide deck](docs/presentation/index.html) for a walkthrough of the goals, highlights, workflow, architecture, and 23 component deep dives. It opens in slide mode with 42 landscape slides, an adapted 81-slide portrait layout, and one complete slide fitted to the viewport. A continuous reading view is also available. Open `docs/presentation/index.html` in a browser; no build or external assets are required. [Controls, validation, and preview instructions](docs/presentation/README.md).
 
 ## Workflow
 

@@ -165,6 +165,20 @@ need human review, especially without an `allowed_paths` or regression declarati
 **Limits:** Browser QA used localhost because the in-app browser disallows `file://` navigation. Direct offline loading and printed pagination were not browser-verified. Runtime behavior and measured results are unchanged; the presentation is a static evidence snapshot, not a live dashboard.
 
 
+
+## 2026-11-28 — Fitted slide deck and visual refresh
+
+**Milestone:** M05; documentation/review support for KR2/KR4, not additional runtime-effectiveness evidence.
+
+**Problem:** The original presentation mode retained a long scrolling document, and dense chapters extended beyond a single viewport.
+
+**Change:** Added a true one-slide-at-a-time engine. Split dense topics and component deep dives into 42 landscape slides or 81 shorter portrait slides, then scale a bounded canvas to the available viewport. Preserve a separate reading view. Added a dark stage, forest/lime palette, stronger typography, framed slides, architecture routing diagrams, contents navigation, keyboard controls, responsive continuity, reduced-motion-aware transitions, and optional browser fullscreen with graceful fallback.
+
+**Evidence:** [Validation report](docs/presentation/slide-validation.json) records 369 slide/viewport checks over six sizes with zero overflow or page-scroll failures and exactly one visible slide. All four workflow states fit both desktop and portrait layouts. Navigation, component links, contents, reading view, and responsive transitions passed interaction checks. Retained [desktop](docs/presentation/preview.jpg), [workflow](docs/presentation/workflow-preview.jpg), and [portrait](docs/presentation/mobile-preview.jpg) screenshots. JavaScript syntax and structural checks passed.
+
+**Limits:** QA used localhost; direct file navigation is blocked by the in-app preview policy. That environment denied browser fullscreen, and the fitted-deck fallback worked. Printed pagination and touch gestures were not browser-verified. Runtime behavior and previous model/monitoring results are unchanged.
+
+
 ## Experiment backlog
 
 | ID | Hypothesis | Procedure and measurement | Pass criterion | Status |

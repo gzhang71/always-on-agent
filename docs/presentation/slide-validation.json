@@ -1,0 +1,135 @@
+{
+  "date": "2026-11-28",
+  "format": "Self-contained HTML, default slide mode plus reading view",
+  "desktopSlides": 42,
+  "portraitSlides": 81,
+  "geometryChecks": [
+    "One visible slide",
+    "Content width and height within canvas",
+    "Canvas within viewport",
+    "No page scrolling in slide mode"
+  ],
+  "viewports": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 960
+      },
+      "slides": 42,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768
+      },
+      "slides": 42,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "slides": 42,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "slides": 81,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 677,
+        "height": 989
+      },
+      "slides": 81,
+      "failures": []
+    },
+    {
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "slides": 81,
+      "failures": []
+    }
+  ],
+  "interactionChecks": [
+    "Chapter navigation and keyboard controls",
+    "Contents dialog and Escape",
+    "All four workflow scenarios",
+    "Architecture-to-component links",
+    "Both component-directory pages",
+    "Component continuity on portrait/desktop resize",
+    "Reading-view switch and mobile component selection"
+  ],
+  "consoleErrors": [],
+  "limitations": [
+    "Browser QA used localhost; in-app policy blocks direct file URLs.",
+    "Preview environment denied a fullscreen request; fallback preserves fitted slides.",
+    "Print pagination and touch swipe gestures were not browser-verified."
+  ],
+  "scenarioGeometry": [
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "key": "workflow",
+      "scenario": "success"
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "key": "workflow",
+      "scenario": "reject"
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "key": "workflow",
+      "scenario": "crash"
+    },
+    {
+      "contentHeight": 720,
+      "fits": true,
+      "height": 720,
+      "key": "workflow",
+      "scenario": "quota"
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "key": "workflow-decisions",
+      "scenario": "success"
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "key": "workflow-decisions",
+      "scenario": "reject"
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "key": "workflow-decisions",
+      "scenario": "crash"
+    },
+    {
+      "contentHeight": 800,
+      "fits": true,
+      "height": 800,
+      "key": "workflow-decisions",
+      "scenario": "quota"
+    }
+  ]
+}
