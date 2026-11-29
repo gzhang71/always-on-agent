@@ -153,6 +153,18 @@ the worker does not publish automatically. Semantic scope and checker independen
 need human review, especially without an `allowed_paths` or regression declaration.
 
 
+
+## 2026-11-28 — Standalone architecture presentation
+
+**Milestones:** M02, M05; supports review and onboarding for KR2/KR4. Documentation does not independently validate a key result.
+
+**Change:** Added a self-contained [HTML presentation](docs/presentation/index.html) with 11 chapters, four illustrative workflow scenarios, clickable architecture, and 23 deep dives covering all 23 Python modules. Included goal/OKR context, memory decisions, recovery semantics, harness screening, measured evidence and limitations, source links pinned to `da9b0ce`, presentation controls, responsive layouts, and print styles.
+
+**Evidence:** Browser checks exercised all component panels, all four scenarios, architecture links, compact/mobile selection, presentation mode, Escape, chapter navigation, and keyboard navigation. Desktop 1440 × 960 and mobile 390 × 844 layouts were inspected. JavaScript syntax, unique IDs, internal links, source-module coverage, and absence of external page assets passed structural checks. A [desktop screenshot](docs/presentation/preview.jpg) is retained.
+
+**Limits:** Browser QA used localhost because the in-app browser disallows `file://` navigation. Direct offline loading and printed pagination were not browser-verified. Runtime behavior and measured results are unchanged; the presentation is a static evidence snapshot, not a live dashboard.
+
+
 ## Experiment backlog
 
 | ID | Hypothesis | Procedure and measurement | Pass criterion | Status |

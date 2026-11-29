@@ -2,7 +2,11 @@
 
 A durable local worker for commands, AI coding tasks, and HTTP monitoring. Python 3.11+ on macOS/Linux, with no third-party runtime dependencies. [EXPERIMENTS.md](EXPERIMENTS.md) tracks the proposed OKR, milestones, and measured results; [PROJECT.md](PROJECT.md) supplies project context.
 
-[Operations](OPERATIONS.md) · [Memory policy](MEMORY.md) · [Harness design](HARNESS.md) · [Milestones](EXPERIMENTS.md)
+[Operations](OPERATIONS.md) · [Memory policy](MEMORY.md) · [Harness design](HARNESS.md) · [Milestones](EXPERIMENTS.md) · [HTML presentation](docs/presentation/index.html)
+
+## Repository presentation
+
+[Open the standalone HTML presentation](docs/presentation/index.html) for an interactive walkthrough of the goals, highlights, workflow, architecture, and 23 component deep dives. Download or open `docs/presentation/index.html` in a browser; it works without a build or external assets. [Presentation controls and preview instructions](docs/presentation/README.md).
 
 ## Workflow
 
